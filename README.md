@@ -72,6 +72,24 @@ if a field is a string you get a string, also for `no`, `1.10` or `22:22` (see [
 - an optional `---` at the start and `...` at the end of the document, multiple documents are not supported
 - the dumper quotes every string another yaml parser (1.1 or 1.2) could read as something else (`"no"`, `"1.10"`, `"y"`) and dumps multi line strings as literal block scalars
 
+## Nimony
+
+yamly also compiles with [Nimony](https://github.com/nim-lang/nimony) (the compiler that becomes Nim 3),
+from the same code: `parse.nim` and `dump.nim` import one compatibility module,
+`src/yamly/nimony.nim`, under `when defined(nimony)` (proof of concept, tested at Nimony `ba5b376`).
+
+```sh
+nimony c -r -p:src tests/tboth.nim   # the tests that run on both compilers
+```
+
+- Supported on Nimony: integers, floats, bool, enum, char, string (all styles), Option, ref,
+  objects, seq, array, set, flow style, unknown keys skipped, and `toYaml` for all of them.
+- Not yet on Nimony: JsonNode, tables and hash sets, tuples, object variants, distinct, hooks
+  (`newHook`, `renameHook`, `postHook`, `skipHook`). Each needs something Nimony's standard library
+  doesn't have yet (see the notes at the top of `nimony.nim`).
+- Errors: Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare
+  `ValueError` there. `fromYaml(s, T, err)` never raises and gives the message in `err`, on both compilers.
+
 ## todo
 
 - [x] refactor to use YamlParseContext and YamlDumpContext?

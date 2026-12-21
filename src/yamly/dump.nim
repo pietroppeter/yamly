@@ -1,4 +1,10 @@
-import std / [strutils, options, typetraits, math, tables, sets, json]
+when defined(nimony):
+  # Nimony: the compatibility layer (see nimony.nim)
+  import std / [options, assertions]
+  import nimony
+  {.feature: "v2".}   # Nim 2 compatibility: untyped generics and templates, and more
+else:
+  import std / [strutils, options, typetraits, tables, sets, json]
 
 type
   YamlDumpContext* = object
@@ -36,7 +42,7 @@ proc needsQuotes*(s: string): bool =
   ## true if string cannot be dumped as a plain scalar,
   ## either because it would not be valid yaml or because a yaml parser
   ## (1.1 or 1.2) could read it as something which is not a string
-  if s.len == 0 or s[0] in indicators or s[0] in {' ', '\t'} or s[^1] in {' ', '\t', ':'}:
+  if s.len == 0 or s[0] in indicators or s[0] in {' ', '\t'} or s[s.len - 1] in {' ', '\t', ':'}:
     return true
   if s.toLowerAscii in reservedWords:
     return true
@@ -84,7 +90,7 @@ proc canDumpLiteral(s: string): bool =
 
 proc dumpLiteral(y: var YamlDumpContext, s: string) =
   ## dumps a multi line string as a literal block scalar (`|`)
-  let content = if s.endsWith('\n'): s[0 .. ^2] else: s
+  let content = if s.endsWith('\n'): s[0 ..< s.len - 1] else: s
   y.add(if s.endsWith('\n'): "|" else: "|-")
   let ind = if y.ind > 0: y.ind else: 2
   for line in content.split('\n'):
@@ -110,16 +116,15 @@ proc dumpHook*(y: var YamlDumpContext, v: bool) =
   y.sep
   y.add(if v: "true" else: "false")
 
-proc dumpHook*(y: var YamlDumpContext, v: SomeInteger) =
+proc dumpHook*[T: SomeInteger](y: var YamlDumpContext, v: T) =
   y.sep
   y.add $v
 
-proc dumpHook*(y: var YamlDumpContext, v: SomeFloat) =
+proc dumpHook*[T: SomeFloat](y: var YamlDumpContext, v: T) =
   y.sep
-  case classify(v)
-  of fcInf: y.add ".inf"
-  of fcNegInf: y.add "-.inf"
-  of fcNan: y.add ".nan"
+  if v != v: y.add ".nan"
+  elif v == Inf: y.add ".inf"
+  elif v == NegInf: y.add "-.inf"
   else: y.add $v
 
 proc dumpHook*[T: enum](y: var YamlDumpContext, v: T) =
@@ -132,17 +137,20 @@ proc dumpHook*[T](y: var YamlDumpContext, v: Option[T]) =
     y.sep
     y.add "null"
 
-proc dumpHook*[T: distinct](y: var YamlDumpContext, v: T) =
-  y.dumpHook(distinctBase(T)(v))
+when not defined(nimony):
+  # not in Nimony yet: distinctBase in a generic (see nimony.nim)
+  proc dumpHook*[T: distinct](y: var YamlDumpContext, v: T) =
+    y.dumpHook(distinctBase(T)(v))
 
-proc dumpHook*[T](y: var YamlDumpContext, a: openarray[T])
+proc dumpHook*[T](y: var YamlDumpContext, a: openArray[T])
 proc dumpHook*[T](y: var YamlDumpContext, v: set[T])
-proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T] | OrderedSet[T])
-proc dumpHook*[K, V](y: var YamlDumpContext, v: Table[K, V] | OrderedTable[K, V])
-proc dumpHook*[T: tuple](y: var YamlDumpContext, v: T)
 proc dumpHook*[T: object](y: var YamlDumpContext, v: T)
 proc dumpHook*[T](y: var YamlDumpContext, v: ref T)
-proc dumpHook*(y: var YamlDumpContext, v: JsonNode)
+when not defined(nimony):
+  proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T] | OrderedSet[T])
+  proc dumpHook*[K, V](y: var YamlDumpContext, v: Table[K, V] | OrderedTable[K, V])
+  proc dumpHook*[T: tuple](y: var YamlDumpContext, v: T)
+  proc dumpHook*(y: var YamlDumpContext, v: JsonNode)
 
 template dumpSeqImpl*(y: var YamlDumpContext, isEmpty: bool, e, iter, body: untyped) =
   ## dumps a block sequence, body is run for each `e` in `iter` and must dump it
@@ -195,15 +203,17 @@ proc keyString*(s: string): string =
   ## a mapping key (quoted if needed) followed by ':'
   (if needsQuotes(s) or '\n' in s: quoted(s) else: s) & ':'
 
-proc keyString*[T](k: T): string =
-  when T is SomeNumber:
-    $k & ':'
-  elif compiles($k):
-    keyString($k)
-  else:
-    {.error: "Unsupported type for mapping keys: " & $T.}
+when not defined(nimony):
+  # not in Nimony yet: keys of other types (only used by tables)
+  proc keyString*[T](k: T): string =
+    when T is SomeNumber:
+      $k & ':'
+    elif compiles($k):
+      keyString($k)
+    else:
+      {.error: "Unsupported type for mapping keys: " & $T.}
 
-proc dumpHook*[T](y: var YamlDumpContext, a: openarray[T]) =
+proc dumpHook*[T](y: var YamlDumpContext, a: openArray[T]) =
   y.dumpSeqImpl(a.len == 0, e, a):
     y.dumpHook(e)
 
@@ -211,44 +221,57 @@ proc dumpHook*[T](y: var YamlDumpContext, v: set[T]) =
   y.dumpSeqImpl(v.card == 0, e, v):
     y.dumpHook(e)
 
-proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T] | OrderedSet[T]) =
-  y.dumpSeqImpl(v.len == 0, e, v):
-    y.dumpHook(e)
-
-proc dumpHook*[K, V](y: var YamlDumpContext, v: Table[K, V] | OrderedTable[K, V]) =
-  y.dumpMapImpl(v.len == 0):
-    for k, e in v.pairs:
-      y.dumpEntry(keyString(k)):
-        y.dumpHook(e)
-
-template dumpFieldsImpl(y: var YamlDumpContext, v: typed) =
-  for k, e in v.fieldPairs:
-    when compiles(skipHook(typeof(v), k)):
-      let skip = skipHook(typeof(v), k)
-    else:
-      const skip = false
-    if not skip:
-      const key = keyString(k)
-      y.dumpEntry(key):
-        y.dumpHook(e)
-
-proc dumpHook*[T: tuple](y: var YamlDumpContext, v: T) =
-  ## dumps a named tuple as a mapping and an unnamed tuple as a sequence
-  when T.isNamedTuple:
-    y.dumpMapImpl(T.tupleLen == 0):
-      y.dumpFieldsImpl(v)
-  else:
-    y.dumpSeqImpl(T.tupleLen == 0, e, v.fields):
+when not defined(nimony):
+  # not in Nimony yet: sets and tables (see nimony.nim)
+  proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T] | OrderedSet[T]) =
+    y.dumpSeqImpl(v.len == 0, e, v):
       y.dumpHook(e)
 
-proc dumpHook*[T: object](y: var YamlDumpContext, v: T) =
-  ## dumps an object as a mapping.
-  ## fields for which `skipHook(T, fieldName)` is true are not dumped
-  var empty = true
-  for _ in v.fields:
-    empty = false
-  y.dumpMapImpl(empty):
-    y.dumpFieldsImpl(v)
+  proc dumpHook*[K, V](y: var YamlDumpContext, v: Table[K, V] | OrderedTable[K, V]) =
+    y.dumpMapImpl(v.len == 0):
+      for k, e in v.pairs:
+        y.dumpEntry(keyString(k)):
+          y.dumpHook(e)
+
+when defined(nimony):
+  proc dumpHook*[T: object](y: var YamlDumpContext, v: T) =
+    ## dumps an object as a mapping (Nimony: no skipHook yet)
+    var empty = true
+    for k, e in fieldPairs(v):
+      empty = false
+    y.dumpMapImpl(empty):
+      for k, e in fieldPairs(v):
+        y.dumpEntry(keyString(k)):
+          y.dumpHook(e)
+else:
+  template dumpFieldsImpl(y: var YamlDumpContext, v: typed) =
+    for k, e in v.fieldPairs:
+      when compiles(skipHook(typeof(v), k)):
+        let skip = skipHook(typeof(v), k)
+      else:
+        const skip = false
+      if not skip:
+        const key = keyString(k)
+        y.dumpEntry(key):
+          y.dumpHook(e)
+
+  proc dumpHook*[T: tuple](y: var YamlDumpContext, v: T) =
+    ## dumps a named tuple as a mapping and an unnamed tuple as a sequence
+    when T.isNamedTuple:
+      y.dumpMapImpl(T.tupleLen == 0):
+        y.dumpFieldsImpl(v)
+    else:
+      y.dumpSeqImpl(T.tupleLen == 0, e, v.fields):
+        y.dumpHook(e)
+
+  proc dumpHook*[T: object](y: var YamlDumpContext, v: T) =
+    ## dumps an object as a mapping.
+    ## fields for which `skipHook(T, fieldName)` is true are not dumped
+    var empty = true
+    for _ in v.fields:
+      empty = false
+    y.dumpMapImpl(empty):
+      y.dumpFieldsImpl(v)
 
 proc dumpHook*[T](y: var YamlDumpContext, v: ref T) =
   ## dumps a ref, nil is dumped as null
@@ -258,32 +281,34 @@ proc dumpHook*[T](y: var YamlDumpContext, v: ref T) =
   else:
     y.dumpHook(v[])
 
-proc dumpHook*(y: var YamlDumpContext, v: JsonNode) =
-  ## dumps a JsonNode
-  if v == nil:
-    y.sep
-    y.add "null"
-    return
-  case v.kind
-  of JNull:
-    y.sep
-    y.add "null"
-  of JBool:
-    y.dumpHook(v.bval)
-  of JInt:
-    y.dumpHook(v.num)
-  of JFloat:
-    y.dumpHook(v.fnum)
-  of JString:
-    y.dumpHook(v.str)
-  of JArray:
-    y.dumpSeqImpl(v.len == 0, e, v.elems):
-      y.dumpHook(e)
-  of JObject:
-    y.dumpMapImpl(v.len == 0):
-      for k, e in v.fields.pairs:
-        y.dumpEntry(keyString(k)):
-          y.dumpHook(e)
+when not defined(nimony):
+  # not in Nimony yet: JsonNode values (see nimony.nim)
+  proc dumpHook*(y: var YamlDumpContext, v: JsonNode) =
+    ## dumps a JsonNode
+    if v == nil:
+      y.sep
+      y.add "null"
+      return
+    case v.kind
+    of JNull:
+      y.sep
+      y.add "null"
+    of JBool:
+      y.dumpHook(v.bval)
+    of JInt:
+      y.dumpHook(v.num)
+    of JFloat:
+      y.dumpHook(v.fnum)
+    of JString:
+      y.dumpHook(v.str)
+    of JArray:
+      y.dumpSeqImpl(v.len == 0, e, v.elems):
+        y.dumpHook(e)
+    of JObject:
+      y.dumpMapImpl(v.len == 0):
+        for k, e in v.fields.pairs:
+          y.dumpEntry(keyString(k)):
+            y.dumpHook(e)
 
 proc toYaml*[T](v: T): string =
   ## dumps a value to yaml
