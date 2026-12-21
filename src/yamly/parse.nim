@@ -1,5 +1,12 @@
-import std / [strutils, options, typetraits, tables, sets, json, macros]
-from std / unicode import Rune, toUTF8
+when defined(nimony):
+  # Nimony: the compatibility layer, and every proc may raise (see nimony.nim)
+  import std / [options, typetraits, assertions, unicode]
+  import nimony
+  {.feature: "v2".}   # Nim 2 compatibility: untyped generics and templates, and more
+  {.push raises.}
+else:
+  import std / [strutils, options, typetraits, tables, sets, json, macros]
+  from std / unicode import Rune, toUTF8
 
 type
   YamlOwner* = enum
@@ -13,7 +20,9 @@ type
     ind*: int ## column of the owner (key or dash) of the current value, -1 at top level
     owner*: YamlOwner
     flow*: int ## nesting depth of flow collections (`[...]` and `{...}`)
-  YamlError* = object of ValueError
+    err*: string ## Nimony: the message of the last error (Nim raises it in a YamlError)
+when not defined(nimony):
+  type YamlError* = object of ValueError
 
 template ch*(y: YamlParseContext): char = y.data[y.idx]
 
@@ -47,10 +56,29 @@ proc line*(y: YamlParseContext): int =
     if y.data[i] == '\n':
       inc result
 
-template error*(y: YamlParseContext, msg: string) =
-  ## Shortcut to raise an exception.
-  raise newException(YamlError, msg & " At line " & $y.line & ", column " &
-    $y.col & " (offset: " & $y.idx & ")")
+proc errorMsg(y: YamlParseContext, msg: string): string =
+  msg & " At line " & $y.line & ", column " & $y.col & " (offset: " & $y.idx & ")"
+
+when defined(nimony):
+  template error*(y: var YamlParseContext, msg: string) =
+    ## Nimony raises error codes, not objects: the message stays in the context.
+    y.err = y.errorMsg(msg)
+    raise ValueError
+else:
+  template error*(y: YamlParseContext, msg: string) =
+    ## Shortcut to raise an exception.
+    raise newException(YamlError, y.errorMsg(msg))
+
+when defined(nimony):
+  template attempt(body, otherwise: untyped) =
+    ## try body, run otherwise on any error (Nimony: errors are codes, `except:` catches them)
+    try: body
+    except: otherwise
+else:
+  template attempt(body, otherwise: untyped) =
+    ## try body, run otherwise on any error
+    try: body
+    except CatchableError: otherwise
 
 const
   lineBreaks = {'\n', '\r'}
@@ -190,6 +218,7 @@ proc foldLineBreak(y: var YamlParseContext, s: var string, keep: int) =
     s.add '\n'.repeat(breaks - 1)
 
 proc parseHexChar(y: var YamlParseContext, n: int): int =
+  result = 0
   for _ in 1 .. n:
     inc y
     if not y.hasChar:
@@ -206,6 +235,7 @@ proc parseHexChar(y: var YamlParseContext, n: int): int =
 
 proc parseDoubleQuoted*(y: var YamlParseContext): string =
   ## parses a double quoted string (with escapes), current char must be `"`
+  result = ""
   inc y
   var keep = 0 # escaped chars are not stripped when folding lines
   while true:
@@ -237,7 +267,7 @@ proc parseDoubleQuoted*(y: var YamlParseContext): string =
       of '_': result.add " "
       of 'L': result.add " "
       of 'P': result.add " "
-      of 'x': result.add chr(y.parseHexChar(2))
+      of 'x': result.add char(y.parseHexChar(2) and 0xFF)
       of 'u': result.add toUTF8(Rune(y.parseHexChar(4)))
       of 'U': result.add toUTF8(Rune(y.parseHexChar(8)))
       of '\n', '\r':
@@ -261,6 +291,7 @@ proc parseDoubleQuoted*(y: var YamlParseContext): string =
 
 proc parseSingleQuoted*(y: var YamlParseContext): string =
   ## parses a single quoted string, current char must be `'`
+  result = ""
   inc y
   while true:
     if not y.hasChar:
@@ -281,6 +312,7 @@ proc parseSingleQuoted*(y: var YamlParseContext): string =
 
 proc parseBlockScalar*(y: var YamlParseContext): string =
   ## parses a literal (`|`) or folded (`>`) block scalar
+  result = ""
   let literal = y.ch == '|'
   inc y
   var
@@ -304,7 +336,7 @@ proc parseBlockScalar*(y: var YamlParseContext): string =
   y.eatLine
   var
     contentInd = if explicitInd > 0: max(y.ind, 0) + explicitInd else: -1
-    lines: seq[string]
+    lines: seq[string] = @[]
   while y.hasChar:
     let lineStart = y.idx
     let sp = y.eatSpace
@@ -381,7 +413,7 @@ proc parseHook*(y: var YamlParseContext, v: var string) =
 
 proc parseHook*(y: var YamlParseContext, v: var char) =
   ## parses a string made of a single char
-  var s: string
+  var s = ""
   y.parseHook(s)
   if s.len != 1:
     y.error("Expected a single char, found: " & s)
@@ -417,12 +449,12 @@ proc parseIntLit(s: string, neg: var bool, mag: var BiggestUInt): bool =
     any = true
   any
 
-proc parseHook*(y: var YamlParseContext, v: var SomeInteger) =
+proc parseHook*[T: SomeInteger](y: var YamlParseContext, v: var T) =
   ## parses an integer (decimal, 0x hex, 0o octal or 0b binary)
   let s = y.parseSymbol
   var
     neg = false
-    mag: BiggestUInt
+    mag: BiggestUInt = 0
   if not parseIntLit(s, neg, mag):
     y.error("Invalid integer: " & s)
   when v is SomeUnsignedInt:
@@ -440,7 +472,7 @@ proc parseHook*(y: var YamlParseContext, v: var SomeInteger) =
         y.error("Integer out of range: " & s)
       v = typeof(v)(mag)
 
-proc parseHook*(y: var YamlParseContext, v: var SomeFloat) =
+proc parseHook*[T: SomeFloat](y: var YamlParseContext, v: var T) =
   ## parses a float (also .inf, -.inf and .nan)
   let s = y.parseSymbol
   case s
@@ -451,9 +483,9 @@ proc parseHook*(y: var YamlParseContext, v: var SomeFloat) =
   of ".nan", ".NaN", ".NAN":
     v = NaN
   else:
-    try:
+    attempt:
       v = typeof(v)(parseFloat(s.replace("_", "")))
-    except ValueError:
+    do:
       y.error("Invalid float: " & s)
 
 proc parseHook*(y: var YamlParseContext, v: var bool) =
@@ -469,14 +501,14 @@ proc parseHook*(y: var YamlParseContext, v: var bool) =
 
 proc parseHook*[T: enum](y: var YamlParseContext, v: var T) =
   ## parses an enum from its name (style insensitive) or from its ordinal value
-  var s: string
+  var s = ""
   y.parseHook(s)
-  try:
+  attempt:
     v = parseEnum[T](s)
-  except ValueError:
+  do:
     var
       neg = false
-      mag: BiggestUInt
+      mag: BiggestUInt = 0
     if parseIntLit(s, neg, mag) and not neg and mag <= BiggestUInt(ord(high(T))) and
         mag >= BiggestUInt(max(ord(low(T)), 0)):
       v = T(mag)
@@ -505,17 +537,19 @@ proc parseHook*[T](y: var YamlParseContext, v: var Option[T]) =
   ## parses an optional value, null or empty value gives none
   discard y.eatSpaceAndComments
   if y.skipNull:
-    v = none(T)
+    v = none[T]()
   else:
-    var x: T
+    var x = default(T)
     y.parseHook(x)
     v = some(x)
 
-proc parseHook*[T: distinct](y: var YamlParseContext, v: var T) =
-  ## parses a distinct type as its base type
-  var x: distinctBase(T)
-  y.parseHook(x)
-  v = T(x)
+when not defined(nimony):
+  # not in Nimony yet: `var x: distinctBase(T)` in a generic (see nimony.nim)
+  proc parseHook*[T: distinct](y: var YamlParseContext, v: var T) =
+    ## parses a distinct type as its base type
+    var x: distinctBase(T)
+    y.parseHook(x)
+    v = T(x)
 
 proc parseKey*(y: var YamlParseContext): string =
   ## parses a mapping key (plain or quoted) and the following `:`
@@ -544,7 +578,7 @@ proc isMappingStart*(y: var YamlParseContext): bool =
   ## to be called after eatSpaceAndComments,
   ## true if current position is the start of a key followed by `:`
   let save = y.idx
-  try:
+  attempt:
     case y.ch
     of '"': discard y.parseDoubleQuoted
     of '\'': discard y.parseSingleQuoted
@@ -553,7 +587,7 @@ proc isMappingStart*(y: var YamlParseContext): bool =
     result = y.hasChar and y.ch == ':' and
       (y.peek(1) in {' ', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators or
         y.data[save] in {'"', '\''})
-  except YamlError:
+  do:
     result = false
   y.idx = save
 
@@ -685,23 +719,44 @@ proc fieldMatches*(field, key: string): bool =
 proc parseHook*[T](y: var YamlParseContext, v: var seq[T])
 proc parseHook*[I, T](y: var YamlParseContext, v: var array[I, T])
 proc parseHook*[T](y: var YamlParseContext, v: var set[T])
-proc parseHook*[T](y: var YamlParseContext, v: var (HashSet[T] | OrderedSet[T]))
-proc parseHook*[K, V](y: var YamlParseContext, v: var (Table[K, V] | OrderedTable[K, V]))
-proc parseHook*[T: tuple](y: var YamlParseContext, v: var T)
 proc parseHook*[T: object](y: var YamlParseContext, v: var T)
 proc parseHook*[T](y: var YamlParseContext, v: var ref T)
-proc parseHook*(y: var YamlParseContext, v: var JsonNode)
+when not defined(nimony):
+  proc parseHook*[T](y: var YamlParseContext, v: var (HashSet[T] | OrderedSet[T]))
+  proc parseHook*[K, V](y: var YamlParseContext, v: var (Table[K, V] | OrderedTable[K, V]))
+  proc parseHook*[T: tuple](y: var YamlParseContext, v: var T)
+  proc parseHook*(y: var YamlParseContext, v: var JsonNode)
 
 proc skipValue*(y: var YamlParseContext) =
-  ## skips any value
-  var n: JsonNode
-  y.parseHook(n)
+  ## skips any value (an unknown key's), checking that it is valid yaml
+  when defined(nimony):
+    discard y.eatSpaceAndComments
+    if y.skipNull:
+      discard
+    elif y.ch == '[':
+      y.parseFlowSeqImpl:
+        y.skipValue
+    elif y.ch == '{':
+      y.parseFlowMapImpl(key):
+        y.skipValue
+    elif y.isDash:
+      y.parseSeqImpl:
+        y.skipValue
+    elif y.flow == 0 and y.isMappingStart:
+      y.parseMapImpl(key):
+        y.skipValue
+    else:
+      var s = ""
+      y.parseHook(s)
+  else:
+    var n: JsonNode
+    y.parseHook(n)
 
 proc parseHook*[T](y: var YamlParseContext, v: var seq[T]) =
   ## parses a sequence
   v.setLen 0
   y.parseSeqImpl:
-    var e: T
+    var e = default(T)
     y.parseHook(e)
     v.add e
 
@@ -718,42 +773,44 @@ proc parseHook*[T](y: var YamlParseContext, v: var set[T]) =
   ## parses a set from a sequence
   v = {}
   y.parseSeqImpl:
-    var e: T
+    var e = default(T)
     y.parseHook(e)
     v.incl e
 
-proc parseHook*[T](y: var YamlParseContext, v: var (HashSet[T] | OrderedSet[T])) =
-  ## parses a hash set from a sequence
-  v.clear
-  y.parseSeqImpl:
-    var e: T
-    y.parseHook(e)
-    v.incl e
+when not defined(nimony):
+  # not in Nimony yet: sets and tables (see nimony.nim)
+  proc parseHook*[T](y: var YamlParseContext, v: var (HashSet[T] | OrderedSet[T])) =
+    ## parses a hash set from a sequence
+    v.clear
+    y.parseSeqImpl:
+      var e = default(T)
+      y.parseHook(e)
+      v.incl e
 
-proc parseKeyAs[K](y: var YamlParseContext, s: string, k: var K) =
-  ## parses a mapping key (already parsed as string) into a non string type
-  when K is string:
-    k = s
-  else:
-    var ky = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
-    try:
-      ky.parseHook(k)
-      discard ky.eatSpaceAndComments
-      if ky.hasChar:
-        ky.error("Unexpected content.")
-    except YamlError as e:
-      y.error("Invalid key '" & s & "': " & e.msg)
+  proc parseKeyAs[K](y: var YamlParseContext, s: string, k: var K) =
+    ## parses a mapping key (already parsed as string) into a non string type
+    when K is string:
+      k = s
+    else:
+      var ky = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
+      try:
+        ky.parseHook(k)
+        discard ky.eatSpaceAndComments
+        if ky.hasChar:
+          ky.error("Unexpected content.")
+      except YamlError as e:
+        y.error("Invalid key '" & s & "': " & e.msg)
 
-proc parseHook*[K, V](y: var YamlParseContext, v: var (Table[K, V] | OrderedTable[K, V])) =
-  ## parses a table from a mapping
-  v.clear
-  y.parseMapImpl(key):
-    var
-      k: K
-      e: V
-    y.parseKeyAs(key, k)
-    y.parseHook(e)
-    v[k] = e
+  proc parseHook*[K, V](y: var YamlParseContext, v: var (Table[K, V] | OrderedTable[K, V])) =
+    ## parses a table from a mapping
+    v.clear
+    y.parseMapImpl(key):
+      var
+        k = default(K)
+        e: V
+      y.parseKeyAs(key, k)
+      y.parseHook(e)
+      v[k] = e
 
 template parseFieldsImpl(y: var YamlParseContext, v: typed, key: string, disc = "") =
   ## parses value for field with name matching key (or skips it)
@@ -770,74 +827,89 @@ template parseFieldsImpl(y: var YamlParseContext, v: typed, key: string, disc = 
   if not found:
     y.skipValue
 
-macro discriminatorName(T: typedesc): string =
-  ## name of discriminator field of an object variant ("" if not a variant)
-  let impl = T.getTypeInst[1].getTypeImpl
-  if impl.kind == nnkObjectTy and impl[2].kind == nnkRecList:
-    for n in impl[2]:
-      if n.kind == nnkRecCase:
-        let d = if n[0].kind == nnkIdentDefs: n[0][0] else: n[0]
-        return newLit($d)
-  newLit("")
+when not defined(nimony):
+  # not in Nimony yet: object variants (macros reading types) and tuples (see nimony.nim)
+  macro discriminatorName(T: typedesc): string =
+    ## name of discriminator field of an object variant ("" if not a variant)
+    let impl = T.getTypeInst[1].getTypeImpl
+    if impl.kind == nnkObjectTy and impl[2].kind == nnkRecList:
+      for n in impl[2]:
+        if n.kind == nnkRecCase:
+          let d = if n[0].kind == nnkIdentDefs: n[0][0] else: n[0]
+          return newLit($d)
+    newLit("")
 
-macro discriminatorField(v: typed, name: static string): untyped =
-  newDotExpr(v, ident(name))
+  macro discriminatorField(v: typed, name: static string): untyped =
+    newDotExpr(v, ident(name))
 
-macro newVariant(v: typed, name: static string, value: typed): untyped =
-  ## v = T(name: value)
-  newAssignment(v, nnkObjConstr.newTree(getTypeInst(v),
-    nnkExprColonExpr.newTree(ident(name), value)))
+  macro newVariant(v: typed, name: static string, value: typed): untyped =
+    ## v = T(name: value)
+    newAssignment(v, nnkObjConstr.newTree(getTypeInst(v),
+      nnkExprColonExpr.newTree(ident(name), value)))
 
-proc parseHook*[T: tuple](y: var YamlParseContext, v: var T) =
-  ## parses a named tuple from a mapping and an unnamed tuple from a sequence
-  when T.isNamedTuple:
+  proc parseHook*[T: tuple](y: var YamlParseContext, v: var T) =
+    ## parses a named tuple from a mapping and an unnamed tuple from a sequence
+    when T.isNamedTuple:
+      y.parseMapImpl(key):
+        y.parseFieldsImpl(v, key)
+    else:
+      var n = 0
+      y.parseSeqImpl:
+        var
+          i = 0
+          found = false
+        for e in v.fields:
+          if i == n:
+            found = true
+            y.parseHook(e)
+          inc i
+        if not found:
+          y.error("Too many entries for tuple of length " & $i & ".")
+        inc n
+
+when defined(nimony):
+  proc parseHook*[T: object](y: var YamlParseContext, v: var T) =
+    ## parses an object from a mapping (Nimony: no hooks and no object variants yet).
+    ## extra keys are ignored, missing keys keep their default value.
     y.parseMapImpl(key):
-      y.parseFieldsImpl(v, key)
-  else:
-    var n = 0
-    y.parseSeqImpl:
-      var
-        i = 0
-        found = false
-      for e in v.fields:
-        if i == n:
+      var found = false
+      for name, e in fieldPairs(v):
+        if not found and fieldMatches(name, key):
           found = true
           y.parseHook(e)
-        inc i
       if not found:
-        y.error("Too many entries for tuple of length " & $i & ".")
-      inc n
-
-proc parseHook*[T: object](y: var YamlParseContext, v: var T) =
-  ## parses an object from a mapping.
-  ## extra keys are ignored, missing keys keep their default value.
-  ## hooks used (if defined): `newHook(v)`, `renameHook(v, key)`, `postHook(v)`
-  ## for object variants the discriminator must come before the fields of its branches.
-  const disc = discriminatorName(T)
-  when compiles(newHook(v)):
-    newHook(v)
-  when disc == "":
-    y.parseMapImpl(key):
-      y.parseFieldsImpl(v, key)
-  else:
-    y.parseMapImpl(key):
-      if fieldMatches(disc, key):
-        var d: typeof(v.discriminatorField(disc))
-        y.parseHook(d)
-        let old = v
-        v.newVariant(disc, d)
-        when compiles(newHook(v)):
-          newHook(v)
+        y.skipValue
+else:
+  proc parseHook*[T: object](y: var YamlParseContext, v: var T) =
+    ## parses an object from a mapping.
+    ## extra keys are ignored, missing keys keep their default value.
+    ## hooks used (if defined): `newHook(v)`, `renameHook(v, key)`, `postHook(v)`
+    ## for object variants the discriminator must come before the fields of its branches.
+    const disc = discriminatorName(T)
+    when compiles(newHook(v)):
+      newHook(v)
+    when disc == "":
+      y.parseMapImpl(key):
+        y.parseFieldsImpl(v, key)
+    else:
+      y.parseMapImpl(key):
+        if fieldMatches(disc, key):
+          var d: typeof(v.discriminatorField(disc))
+          y.parseHook(d)
+          let old = v
           v.newVariant(disc, d)
-        # keep fields parsed before the discriminator
-        for n1, e1 in v.fieldPairs:
-          for n2, e2 in old.fieldPairs:
-            when n1 == n2 and n1 != disc:
-              e1 = e2
-      else:
-        y.parseFieldsImpl(v, key, disc)
-  when compiles(postHook(v)):
-    postHook(v)
+          when compiles(newHook(v)):
+            newHook(v)
+            v.newVariant(disc, d)
+          # keep fields parsed before the discriminator
+          for n1, e1 in v.fieldPairs:
+            for n2, e2 in old.fieldPairs:
+              when n1 == n2 and n1 != disc:
+                e1 = e2
+        else:
+          y.parseFieldsImpl(v, key, disc)
+    when compiles(postHook(v)):
+      postHook(v)
 
 proc parseHook*[T](y: var YamlParseContext, v: var ref T) =
   ## parses a ref, null gives nil
@@ -848,118 +920,117 @@ proc parseHook*[T](y: var YamlParseContext, v: var ref T) =
     new(v)
     y.parseHook(v[])
 
-proc isFloatLit(s: string): bool =
-  ## true if s matches yaml 1.2 core schema float
-  ## [-+]? ( \. [0-9]+ | [0-9]+ ( \. [0-9]* )? ) ( [eE] [-+]? [0-9]+ )?
-  var i = 0
-  if i < s.len and s[i] in {'+', '-'}:
-    inc i
-  var digits = 0
-  while i < s.len and s[i] in Digits:
-    inc i
-    inc digits
-  if i < s.len and s[i] == '.':
-    inc i
+when not defined(nimony):
+  # not in Nimony yet: JsonNode values (see nimony.nim)
+  proc isFloatLit(s: string): bool =
+    ## true if s matches yaml 1.2 core schema float
+    ## [-+]? ( \. [0-9]+ | [0-9]+ ( \. [0-9]* )? ) ( [eE] [-+]? [0-9]+ )?
+    var i = 0
+    if i < s.len and s[i] in {'+', '-'}:
+      inc i
+    var digits = 0
     while i < s.len and s[i] in Digits:
       inc i
       inc digits
-  if digits == 0:
-    return false
-  if i < s.len and s[i] in {'e', 'E'}:
-    inc i
-    if i < s.len and s[i] in {'+', '-'}:
+    if i < s.len and s[i] == '.':
       inc i
-    var expDigits = 0
-    while i < s.len and s[i] in Digits:
-      inc i
-      inc expDigits
-    if expDigits == 0:
+      while i < s.len and s[i] in Digits:
+        inc i
+        inc digits
+    if digits == 0:
       return false
-  i == s.len
+    if i < s.len and s[i] in {'e', 'E'}:
+      inc i
+      if i < s.len and s[i] in {'+', '-'}:
+        inc i
+      var expDigits = 0
+      while i < s.len and s[i] in Digits:
+        inc i
+        inc expDigits
+      if expDigits == 0:
+        return false
+    i == s.len
 
-proc resolvePlain*(s: string): JsonNode =
-  ## resolves the type of a plain scalar according to yaml 1.2 core schema
-  case s
-  of "", "null", "Null", "NULL", "~":
-    return newJNull()
-  of "true", "True", "TRUE":
-    return newJBool(true)
-  of "false", "False", "FALSE":
-    return newJBool(false)
-  of ".inf", ".Inf", ".INF", "+.inf", "+.Inf", "+.INF":
-    return newJFloat(Inf)
-  of "-.inf", "-.Inf", "-.INF":
-    return newJFloat(NegInf)
-  of ".nan", ".NaN", ".NAN":
-    return newJFloat(NaN)
-  else:
-    discard
-  if s[0] in Digits or s[0] in {'+', '-', '.'}:
-    var
-      neg = false
-      mag: BiggestUInt
-    if '_' notin s and parseIntLit(s, neg, mag):
-      if not neg and mag <= BiggestUInt(high(BiggestInt)):
-        return newJInt(BiggestInt(mag))
-      if neg and mag <= BiggestUInt(high(BiggestInt)):
-        return newJInt(-BiggestInt(mag))
-    if isFloatLit(s):
-      return newJFloat(parseFloat(s))
-  newJString(s)
+  proc resolvePlain*(s: string): JsonNode =
+    ## resolves the type of a plain scalar according to yaml 1.2 core schema
+    case s
+    of "", "null", "Null", "NULL", "~":
+      return newJNull()
+    of "true", "True", "TRUE":
+      return newJBool(true)
+    of "false", "False", "FALSE":
+      return newJBool(false)
+    of ".inf", ".Inf", ".INF", "+.inf", "+.Inf", "+.INF":
+      return newJFloat(Inf)
+    of "-.inf", "-.Inf", "-.INF":
+      return newJFloat(NegInf)
+    of ".nan", ".NaN", ".NAN":
+      return newJFloat(NaN)
+    else:
+      discard
+    if s[0] in Digits or s[0] in {'+', '-', '.'}:
+      var
+        neg = false
+        mag: BiggestUInt = 0
+      if '_' notin s and parseIntLit(s, neg, mag):
+        if not neg and mag <= BiggestUInt(high(BiggestInt)):
+          return newJInt(BiggestInt(mag))
+        if neg and mag <= BiggestUInt(high(BiggestInt)):
+          return newJInt(-BiggestInt(mag))
+      if isFloatLit(s):
+        return newJFloat(parseFloat(s))
+    newJString(s)
 
-proc parseHook*(y: var YamlParseContext, v: var JsonNode) =
-  ## parses any value into a JsonNode.
-  ## types of plain scalars are resolved according to yaml 1.2 core schema
-  ## (so `no` or `1.10.2` are strings)
-  discard y.eatSpaceAndComments
-  if y.atValueEnd:
-    v = newJNull()
-    return
-  case y.ch
-  of '[':
-    v = newJArray()
-    y.parseSeqImpl:
-      var e: JsonNode
-      y.parseHook(e)
-      v.add e
-  of '{':
-    v = newJObject()
-    y.parseMapImpl(key):
-      var e: JsonNode
-      y.parseHook(e)
-      v[key] = e
-  of '|', '>':
-    var s: string
-    y.parseHook(s)
-    v = newJString(s)
-  else:
-    if y.isDash:
+  proc parseHook*(y: var YamlParseContext, v: var JsonNode) =
+    ## parses any value into a JsonNode.
+    ## types of plain scalars are resolved according to yaml 1.2 core schema
+    ## (so `no` or `1.10.2` are strings)
+    discard y.eatSpaceAndComments
+    if y.atValueEnd:
+      v = newJNull()
+      return
+    case y.ch
+    of '[':
       v = newJArray()
       y.parseSeqImpl:
         var e: JsonNode
         y.parseHook(e)
         v.add e
-    elif y.flow == 0 and y.isMappingStart:
+    of '{':
       v = newJObject()
       y.parseMapImpl(key):
         var e: JsonNode
         y.parseHook(e)
         v[key] = e
-    elif y.ch in {'"', '\''}:
-      var s: string
+    of '|', '>':
+      var s = ""
       y.parseHook(s)
       v = newJString(s)
     else:
-      var s: string
-      y.parseHook(s)
-      v = resolvePlain(s)
+      if y.isDash:
+        v = newJArray()
+        y.parseSeqImpl:
+          var e: JsonNode
+          y.parseHook(e)
+          v.add e
+      elif y.flow == 0 and y.isMappingStart:
+        v = newJObject()
+        y.parseMapImpl(key):
+          var e: JsonNode
+          y.parseHook(e)
+          v[key] = e
+      elif y.ch in {'"', '\''}:
+        var s = ""
+        y.parseHook(s)
+        v = newJString(s)
+      else:
+        var s = ""
+        y.parseHook(s)
+        v = resolvePlain(s)
 
-proc fromYaml*[T](s: string, x: typedesc[T]): T =
-  ## Takes yaml and outputs the object it represents.
-  ## * Extra yaml fields are ignored.
-  ## * Missing yaml fields keep their default values.
-  ## * `proc newHook(foo: var ...)` Can be used to populate default values.
-  var y = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
+proc fromYaml*[T](y: var YamlParseContext, x: typedesc[T]): T =
+  ## parses a whole document from the context
+  result = default(T)
   discard y.eatSpaceAndComments
   if y.isDocMarker and y.data.continuesWith("---", y.idx):
     inc y.idx, 3
@@ -972,5 +1043,35 @@ proc fromYaml*[T](s: string, x: typedesc[T]): T =
       y.error("Multiple documents are not supported.")
     y.error("Unexpected content after value.")
 
+proc fromYaml*[T](s: string, x: typedesc[T]): T =
+  ## Takes yaml and outputs the object it represents.
+  ## * Extra yaml fields are ignored.
+  ## * Missing yaml fields keep their default values.
+  ## * `proc newHook(foo: var ...)` Can be used to populate default values.
+  ## Nim raises a `YamlError` with the message; Nimony raises `ValueError` (use the
+  ## overload with `err` to get the message).
+  var y = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
+  y.fromYaml(T)
+
 when defined(release):
   {.pop.}
+when defined(nimony):
+  {.pop.}
+
+proc fromYaml*[T](s: string, x: typedesc[T], err: var string): T =
+  ## Like `fromYaml(s, T)`, but never raises: on error `err` gets the message
+  ## (and the result is the default value), on success `err` is "". Same on Nim and Nimony.
+  var y = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
+  err = ""
+  when defined(nimony):
+    try:
+      result = y.fromYaml(T)
+    except:
+      err = y.err
+      result = default(T)
+  else:
+    try:
+      result = y.fromYaml(T)
+    except YamlError as e:
+      err = e.msg
+      result = default(T)
