@@ -173,6 +173,10 @@ block:
   check("body", b == "# Candy\n\ntext\n")
   let doc = "# just text".splitFrontMatter(Page, e)
   check("no front matter", doc.meta.title == "" and e.msg == "" and doc.body == "# just text")
+  let com = "--- # about\r\ntitle: Candy\n--- # end\ntext".splitFrontMatter(Page, e)
+  check("comments on the --- lines", e.msg == "" and com.meta.title == "Candy" and com.body == "text")
+  check("not a comment", "---# x\ntitle: a\n---\n".splitFrontMatter(Page, e).meta.title == "" and
+    "--- x\ntitle: a\n---\n".splitFrontMatter(Page, e).meta.title == "")
   check("meta only", md.fromFrontMatter(Page, e).title == "Candy")
   var yaml = ""
   check("split", splitFrontMatter(md, yaml, body) and yaml == "title: Candy\ntags: [a, b]\n")

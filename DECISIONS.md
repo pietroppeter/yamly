@@ -30,6 +30,7 @@ Lenient by default, as jsony; strict mode suggests the closest field. Per call, 
 ### 6. No front matter is not an error · accepted (2026-12-21)
 Front matter is a first line `---` up to the next `---` or `...`, parsed in place (positions are the
 file's). Without it, `splitFrontMatter` gives the default value and the whole file as body.
+A comment on a `---` line does not count (`--- # about`, Pietro, 2026-12-22).
 *Why:* plain Markdown files need no special case; `splitFrontMatter` tells you if it was there.
 
 ### 7. Nimony from the same code · accepted (2026-12-21)
@@ -63,7 +64,7 @@ the real files), accept invalid YAML, or crash.
 *Why:* a subset is only safe if what it reads, it reads right; the suite found 7 wrong values
 and 23 kinds of invalid YAML yammy used to accept.
 
-### 12. What yammy can't keep is an error · proposed (2026-12-22)
+### 12. What yammy can't keep is an error · accepted (2026-12-22)
 A field of an object variant before its discriminator, control characters, invalid UTF-8, merge keys
 in any form, `_` outside digits and numbers too big for a float are errors, in lenient mode too. The
 depth limit is 200. CI adds random documents compared with npm's `yaml`, and a check for anything

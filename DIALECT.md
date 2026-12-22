@@ -19,7 +19,8 @@ below is an error, with a line, a column and a message saying it is not supporte
 - An empty document, or `null`, gives the default value of the type.
 - **Front matter**: a Markdown (or any text) file can start with a yaml document between a first
   line `---` and the next line `---` (or `...`). `fromFrontMatter` reads only that part, and
-  reports lines and columns of the whole file. A UTF-8 BOM before the first `---` is skipped.
+  reports lines and columns of the whole file. A UTF-8 BOM before the first `---` is skipped,
+  and either `---` line can have a comment (`--- # about this page`).
 
 ## Whitespace and comments
 
