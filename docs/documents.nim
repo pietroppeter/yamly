@@ -27,7 +27,7 @@ nbCode:
   import yammy, std/strutils
 
   type
-    Course = enum dolce, gelato
+    Course = enum dessert, gelato
     Dish = object
       name: string
       course: Course
@@ -36,16 +36,16 @@ nbCode:
   let menu = """
   # the menu of the day
   name: Tiramisù
-  course: dolce
+  course: dessert
   price: 6.5
   ---
-  name: Pistacchio
+  name: Pistachio
   course: gelato
   price: 3
   ---
   ---                 # an empty document: skipped
-  name: Cassata
-  course: dolce
+  name: Panna cotta
+  course: dessert
   price: 7
   ...
   """.dedent
@@ -77,7 +77,7 @@ nbCode:
   slices: 8
   ---
   kind: cone
-  name: Nocciola
+  name: Hazelnut
   scoops: 2
   """.dedent
 
@@ -93,7 +93,7 @@ document:
 
 nbCode:
   var issue = YamlIssue()
-  discard fromYamlDocs("name: Babà\ncourse: dolce\n---\nname: Cannolo\ncourse: pizza\n", Dish, issue)
+  discard fromYamlDocs("name: Biscotti\ncourse: dessert\n---\nname: Cannoli\ncourse: pizza\n", Dish, issue)
   echo issue
 
 nbText: """
@@ -103,7 +103,7 @@ is caught:
 
 nbCode:
   try:
-    discard "name: Babà\n---\nname: Cannolo".fromYaml(Dish)
+    discard "name: Biscotti\n---\nname: Cannoli".fromYaml(Dish)
   except YamlError as e:
     echo e.msg
 

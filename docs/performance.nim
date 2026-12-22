@@ -52,7 +52,7 @@ nbTocHere
 nbText: """
 ## The data
 
-- **recipes**: 2,000 recipes of a pasticceria, 657 KB of block-style YAML (and 606 KB of the same
+- **recipes**: 2,000 recipes of a bakery, 657 KB of block-style YAML (and 606 KB of the same
   data as JSON, for std/json). Each has a name, an enum, a float, an int, a bool, a list of
   ingredients and a quoted note. Made by `bench/data.nim`.
 - **languages**: GitHub's [`languages.yml`](https://github.com/github-linguist/linguist/blob/main/lib/linguist/languages.yml),

@@ -64,7 +64,7 @@ nbText: "```nim\n" & src[typesAt ..< typesEnd].strip & "\n```"
 nbPlayground(@[
   Choice(value: "json", label: "JsonNode (any YAML in the dialect)"),
   Choice(value: "recipe", label: "Recipe"),
-  Choice(value: "shop", label: "Pasticceria"),
+  Choice(value: "shop", label: "Bakery"),
   Choice(value: "post", label: "Markdown post with front matter")], "", false,
   "With `JsonNode` there is no type to go by, so plain values follow the YAML 1.2 core schema.")
 
@@ -72,7 +72,7 @@ nbText: """
 ## A form from a type
 
 The type is the schema, so it can also be the form. Below, the form is generated at compile time
-from the type `Gelateria` (with `fieldPairs`): an `enum` becomes a select, a `bool` a checkbox, an
+from the type `GelatoShop` (with `fieldPairs`): an `enum` becomes a select, a `bool` a checkbox, an
 `int` a number field, an `Option` a field that may stay empty, a nested object a group, a
 `seq[string]` one line per entry. Edit either side: the form writes YAML with `toYaml`, and YAML
 typed on the right is parsed (strictly) and fills the form, or says what is wrong (try

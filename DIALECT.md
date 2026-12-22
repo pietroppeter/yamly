@@ -31,11 +31,11 @@ below is an error, with a line, a column and a message saying it is not supporte
 
 - Block style, one `key: value` per line, nested by indentation:
   ```yaml
-  pasticceria:
-    name: Cova
-    city: Milano
+  bakery:
+    name: Corner Bakery
+    city: Milan
   ```
-- Flow style: `{name: Cova, city: Milano}`. Flow collections can span lines and nest,
+- Flow style: `{name: Corner Bakery, city: Milan}`. Flow collections can span lines and nest,
   but cannot contain block collections.
 - Keys are plain or quoted strings on one line, with their `:` on the same line. Complex keys
   (`? key`), collections as keys and empty keys are not supported.
@@ -108,8 +108,8 @@ An error points at the token that caused it, with a 1-based line and column (in 
 the path of the value and the line itself:
 
 ```text
-line 7, column 15, at cakes[0].slices: Invalid integer: otto
- 7 |       slices: otto
+line 7, column 15, at cakes[0].slices: Invalid integer: eight
+ 7 |       slices: eight
    |               ^
 ```
 

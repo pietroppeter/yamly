@@ -27,13 +27,13 @@ type
 
 let tiramisu = """
 name: Tiramisù
-origin: TV          # Treviso: a string field gets a string
+origin: Italy
 rest: 6:00          # "6:00", not 360 (YAML 1.1 reads it in base 60)
 difficulty: easy
 ingredients:
   - name: mascarpone
     grams: 500
-  - name: savoiardi
+  - name: ladyfingers
     grams: 300
   - name: cocoa     # to taste
 """.fromYaml(Recipe)
@@ -66,8 +66,8 @@ nimble install https://github.com/pietroppeter/yammy
 - **Errors that point at the problem**: 1-based line and column at the token, the path of the value,
   and the line with a caret.
   ```
-  line 7, column 15, at cakes[0].slices: Invalid integer: otto
-   7 |       slices: otto
+  line 7, column 15, at cakes[0].slices: Invalid integer: eight
+   7 |       slices: eight
      |               ^
   ```
   Also as data, never raising, for editors and web pages:

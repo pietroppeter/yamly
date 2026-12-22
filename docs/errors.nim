@@ -36,22 +36,22 @@ nbCode:
     Cake = object
       name: string
       slices: int
-    Pasticceria = object
+    Bakery = object
       name: string
       oven: Oven
       cakes: seq[Cake]
 
   let src = """
-  name: Pasticceria Cova
+  name: Corner Bakery
   oven:
     name: big
     temp: 180
   cakes:
     - name: panettone
-      slices: otto
+      slices: eight
   """
   try:
-    discard src.fromYaml(Pasticceria)
+    discard src.fromYaml(Bakery)
   except YamlError as e:
     echo e.msg
 
@@ -64,16 +64,16 @@ give it to you without raising at all, which is what an editor, a form or a web 
 """
 
 nbCode:
-  let issue = validate(src, Pasticceria)
+  let issue = validate(src, Bakery)
   echo issue.line, ":", issue.column, " ", issue.path
   echo issue.msg
 
   var err = YamlIssue()
-  let p = src.fromYaml(Pasticceria, err)   # the default value, and err, on error
+  let p = src.fromYaml(Bakery, err)   # the default value, and err, on error
   echo p.name == "", " ", err.msg.len > 0
 
   var text = ""
-  discard "name: Cova".fromYaml(Pasticceria, text)   # the issue as text, "" when valid
+  discard "name: Corner".fromYaml(Bakery, text)   # the issue as text, "" when valid
   echo text == ""
 
 nbText: """
@@ -89,9 +89,9 @@ that sets the same field is a duplicate too:
 """
 
 nbCode:
-  for doc in ["name: Cova\nname: Marchesi", "{name: Cova, name: Marchesi}",
-      "oven:\n  temp: 180\n  TEMP: 200", "cakes: [{name: babà, name: sfogliatella}]"]:
-    echo validate(doc, Pasticceria).msg
+  for doc in ["name: Corner\nname: Sugar Shack", "{name: Corner, name: Sugar Shack}",
+      "oven:\n  temp: 180\n  TEMP: 200", "cakes: [{name: biscotti, name: cannoli}]"]:
+    echo validate(doc, Bakery).msg
 
 nbText: """
 (`TEMP` is not `temp`: like Nim identifiers, keys match fields except for the first letter's case.
@@ -104,9 +104,9 @@ reads. With `strict = true` it is an error, and yammy suggests the field you pro
 """
 
 nbCode:
-  let typo = "name: Cova\noven:\n  tmep: 180\n"
-  echo typo.fromYaml(Pasticceria).oven.temp == 0      # lenient: the typo is skipped silently
-  echo validate(typo, Pasticceria, strict = true)     # strict: caught
+  let typo = "name: Corner\noven:\n  tmep: 180\n"
+  echo typo.fromYaml(Bakery).oven.temp == 0      # lenient: the typo is skipped silently
+  echo validate(typo, Bakery, strict = true)     # strict: caught
 
 nbText: """
 Use strict mode for files that belong to your program (its config), lenient mode for files that
@@ -116,27 +116,27 @@ other tools share (front matter that a static site generator also reads). Every 
 
 nbPlayground(@[
   Choice(value: "recipe", label: "Recipe"),
-  Choice(value: "shop", label: "Pasticceria"),
+  Choice(value: "shop", label: "Bakery"),
   Choice(value: "post", label: "Markdown post with front matter")], "typo", true,
   "Strict mode on: fix `difficutly`, or switch strict off and watch it pass.")
 
 nbText: """
 ## A gallery of messages
 
-Each line below is a small document, checked against `Pasticceria` (above) at build time; the message
+Each line below is a small document, checked against `Bakery` (above) at build time; the message
 is yammy's own, as it is today.
 """
 
 proc gallery(): Tabella =
   type Row = tuple[doc, msg: string]
   let docs = @[
-    "name: [Cova, Marchesi]", "name: &x Cova", "name: !!str Cova", "oven: {temp: 18O}",
-    "oven:\n temp: 180\n  name: big", "cakes:\n  - name: babà\n   - name: cassata",
-    "name: Cova\n---\nname: Marchesi", "name: \"Cova", "oven:\n\ttemp: 180", "cakes: yes",
-    "name: Cova: since 1817", "? name\n: Cova"]
+    "name: [Corner, Sugar Shack]", "name: &x Corner", "name: !!str Corner", "oven: {temp: 18O}",
+    "oven:\n temp: 180\n  name: big", "cakes:\n  - name: biscotti\n   - name: cannoli",
+    "name: Corner\n---\nname: Sugar Shack", "name: \"Corner", "oven:\n\ttemp: 180", "cakes: yes",
+    "name: Corner: since 1817", "? name\n: Corner"]
   var rows: seq[Row]
   for d in docs:
-    let e = validate(d, Pasticceria)
+    let e = validate(d, Bakery)
     rows.add ("`" & d.replace("\n", "⏎").replace("\t", "⇥") & "`",
       (if e.msg.len == 0: "valid" else: $e.line & ":" & $e.column & " " & e.msg))
   tabella(rows):
