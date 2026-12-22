@@ -40,31 +40,31 @@ nbCode:
 
   type
     Difficulty = enum easy, medium, hard
+    Unit = enum pieces, g, spoons, cups
     Ingredient = object
       name: string
-      grams: Option[int]
+      qty: Option[int]      # left out: to taste
+      unit: Unit            # left out: pieces
     Recipe = object
       name: string
-      origin: string
-      rest: string
       difficulty: Difficulty
       ingredients: seq[Ingredient]
 
   let tiramisu = """
   name: Tiramisù
-  origin: Italy
-  rest: 6:00          # "6:00", not 360 (YAML 1.1 reads it in base 60)
   difficulty: easy
   ingredients:
-    - name: mascarpone
-      grams: 500
-    - name: ladyfingers
-      grams: 300
-    - name: cocoa     # to taste
+    - {name: mascarpone, qty: 500, unit: g}
+    - {name: eggs, qty: 5}
+    - {name: sugar, qty: 5, unit: spoons}
+    - {name: coffee, qty: 3, unit: cups}
+    # pavesini, or savoiardi (the eternal debate), or ladyfingers abroad
+    - {name: pavesini, qty: 300, unit: g}
+    - {name: cocoa}
   """.fromYaml(Recipe)
 
-  echo tiramisu.rest
-  echo tiramisu.ingredients[2].grams.isNone
+  echo tiramisu.ingredients[1].unit
+  echo tiramisu.ingredients[^1].qty.isNone
 
 nbText: """
 And back, with `toYaml`. Strings that another YAML parser could read as something else are quoted,
