@@ -1,7 +1,7 @@
 ## The part of the test suite that runs on both compilers, Nim and Nimony, with plain
 ## asserts (Nimony has no unittest yet). Nim: `nim r tests/tboth.nim`;
 ## Nimony: `nimony c -r -p:src tests/tboth.nim`. Prints one line per group and "ok".
-import std/[options, strutils]
+import std/[options, strutils, tables, sets, json]
 when defined(nimony):
   import std/[assertions, syncio]
   {.feature: "lenientnils".}   # `next: ref Db` may be nil, as in Nim
@@ -199,6 +199,76 @@ block:
   check("docs strict", "Did you mean 'host'" in e.msg)
   echo "documents"
 
+# tables, sets, tuples, distinct and hooks: the rest of the types
+type
+  Grams = distinct int
+  Oven = object
+    temp: int
+    minutes: int
+  Dessert = object
+    name: string
+    portions: int
+  Bake = object
+    minutes: int
+    hours: float
+
+  Shape = enum round, square
+  Cake = object
+    name: string
+    case shape: Shape
+    of round: diameter: int
+    of square: side: int
+
+proc `==`(a, b: Grams): bool {.borrow.}
+proc newHook(o: var Oven) = o.temp = 180
+proc renameHook(d: var Dessert, key: var string) =
+  if key == "nome": key = "name"
+  elif key == "porzioni": key = "portions"
+proc skipHook(T: typedesc[Dessert], key: static string): bool = key == "portions"
+proc postHook(b: var Bake) = b.hours = float(b.minutes) / 60.0
+
+block:
+  let t = parses(Table[string, int], "tiramisu: 6\ncannoli: 12")
+  check("table", t.len == 2 and t.getOrDefault("cannoli") == 12)
+  let ot = parses(OrderedTable[string, int], "b: 1\na: 2\nc: 3")
+  var keys = ""
+  for k, v in ot.pairs: keys.add k
+  check("ordered table", keys == "bac")
+  check("int keys", parses(Table[int, string], "1: uno\n2: due").getOrDefault(2) == "due")
+  fails(Table[string, int], "a: 1\na: 2", "Duplicate key 'a'")
+  fails(Table[int, string], "x: uno", "Invalid key 'x'")
+  let hs = parses(HashSet[string], "[panna, cacao, panna]")
+  check("hash set", hs.len == 2 and "cacao" in hs)
+  let tu = parses((string, int), "[babà, 3]")
+  check("tuple", tu[0] == "babà" and tu[1] == 3)
+  fails((string, int), "[a, 1, 2]", "Too many entries for tuple")
+  let nt = parses(tuple[name: string, slices: int], "name: torta\nslices: 8")
+  check("named tuple", nt.name == "torta" and nt.slices == 8)
+  check("distinct", parses(Grams, "500") == Grams(500))
+  check("newHook", parses(Oven, "minutes: 40").temp == 180)
+  let d = parses(Dessert, "nome: panettone\nporzioni: 10")
+  check("renameHook", d.name == "panettone" and d.portions == 10)
+  check("postHook", parses(Bake, "minutes: 90").hours == 1.5)
+  let c = parses(Cake, "name: torta caprese\nshape: square\nside: 24")
+  check("variant", c.name == "torta caprese" and c.shape == square and c.side == 24)
+  check("variant default", parses(Cake, "diameter: 26").diameter == 26)
+  var err = ""
+  discard "shape: square\ndiameter: 26".fromYaml(Cake, err, strict = true)
+  check("variant other branch: " & err, "Unknown key 'diameter'. Expected one of: name, shape, side." in err)
+  # untyped values: std/json's JsonNode on Nim, JsonTree on Nimony
+  const src = "name: tiramisù\nlayers: 3\nsweet: yes\nfresh: true\nversion: 1.10.2\ntags: [caffè, \"cacao\"]\nnote: ~\n"
+  const want = """{"name":"tiramisù","layers":3,"sweet":"yes","fresh":true,"version":"1.10.2","tags":["caffè","cacao"],"note":null}"""
+  when defined(nimony):
+    var j = parses(JsonTree, src)
+    check("json: " & $j, $j == want)
+    let back = j.root.toYaml
+  else:
+    check("json: " & $parses(JsonNode, src), $parses(JsonNode, src) == want)
+    let back = parses(JsonNode, src).toYaml
+  check("dump json: " & back, back == "name: tiramisù\nlayers: 3\nsweet: \"yes\"\nfresh: true\nversion: \"1.10.2\"\ntags:\n  - caffè\n  - cacao\nnote: null")
+  check("dump variant", c.toYaml == "name: torta caprese\nshape: square\nside: 24")
+  echo "types"
+
 # dump, and back
 block:
   var s = Server(name: "no", port: 80, ratio: 2.5, color: blue, tags: @["x", "1.10"],
@@ -210,6 +280,16 @@ block:
     back.db.host == "h" and back.grid[2] == 3 and back.flags == {green} and back.next == nil)
   check("dump multi line", "|-" in "a\nb".toYaml)
   check("dump inf", ".inf" in Inf.toYaml)
+  var tb = initOrderedTable[string, int]()
+  tb["tiramisu"] = 6
+  tb["cannoli"] = 12
+  check("dump table", tb.toYaml == "tiramisu: 6\ncannoli: 12")
+  check("dump int keys", parses(Table[int, string], "2: due").toYaml == "2: due")
+  check("dump hash set", parses(HashSet[string], "[panna]").toYaml == "- panna")
+  check("dump tuple", ("babà", 3).toYaml == "- babà\n- 3")
+  check("dump named tuple", (name: "torta", slices: 8).toYaml == "name: torta\nslices: 8")
+  check("dump distinct", Grams(500).toYaml == "500")
+  check("skipHook", Dessert(name: "babà", portions: 2).toYaml == "name: babà")
   echo "dump"
 
 if failures == 0:

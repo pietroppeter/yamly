@@ -48,3 +48,9 @@ type (an object variant for different kinds); empty documents are skipped. `from
 a second document, pointing to `fromYamlDocs`. Replaces the "multiple documents" part of 2.
 *Why:* streams (Kubernetes-style manifests, logs) are common; a stray `---` in a single-document file
 is still caught.
+
+### 10. Everything on Nimony too · proposed (2026-12-22)
+Every type and hook works on Nimony, from the same code; only `OrderedSet` stays Nim-only (not in
+Nimony's std yet). Untyped values are `JsonNode` on Nim and Nimony's `JsonTree` there. Object
+variants use no macro on Nimony: it lets you assign the discriminator. Extends 7.
+*Why:* Pietro asked for "full featured Nimony"; gating features made two libraries to explain.
