@@ -58,7 +58,7 @@ nbCode:
   import yammy, std/[options, tables]
 
   type
-    Flavour = enum pistacchio, nocciola, stracciatella, limone
+    Flavour = enum pistachio, hazelnut, chocolate, lemon
     PortionKind = enum slice, scoop
     Portion = object
       case kind: PortionKind
@@ -80,17 +80,17 @@ nbCode:
       story: string
 
   let g = """
-  name: Gelateria del Ponte
+  name: Gelato by the Bridge
   initial: G
   artisanal: true
   count: 0x10
   sugar: .18
-  flavour: pistacchio
+  flavour: pistachio
   topping: ~
   portion: {kind: scoop, scoops: 2}
-  podium: [pistacchio, nocciola]
-  flavours: [limone, stracciatella]
-  sold: {pistacchio: 42, limone: 17}
+  podium: [pistachio, hazelnut]
+  flavours: [lemon, chocolate]
+  sold: {pistachio: 42, lemon: 17}
   cone: {size: 2, price: 3}
   story: |
     Since 1952,
@@ -130,15 +130,15 @@ Strings with line breaks are written as literal blocks instead. Values that are 
 (numbers, bools, enums) are always plain.
 
 Why not quote every string? It would be simpler and could never miss, but the output would stop
-looking like YAML a person wrote: `name: "Pasticceria Cova"` on every line, noisy diffs against
+looking like YAML a person wrote: `name: "Corner Bakery"` on every line, noisy diffs against
 files written by hand. yammy wants files people read and edit. The check errs on the safe side
 instead: anything that starts with a digit is quoted, even `3 cannoli`, so the worst it does is
 an extra pair of quotes, never a value read wrong.
 """
 
 nbCode:
-  echo @["NO", "IT", "yes", "1.10", "1:20", "3 cannoli", "~", "- dash", "Pasticceria Cova",
-         "tiramisù", "a: b", "sì"].toYaml
+  echo @["NO", "IT", "yes", "1.10", "1:20", "3 cannoli", "~", "- dash", "Corner Bakery",
+         "tiramisù", "a: b"].toYaml
 
 nbText: """
 ## Hooks
@@ -158,7 +158,7 @@ nbCode:
     minutes: int
 
   proc newHook(o: var Oven) =
-    o.name = "forno"
+    o.name = "main"
     o.temp = 180
     o.minutes = 45
 
@@ -177,10 +177,10 @@ nbCode:
     servings: int
 
   proc renameHook(d: var Dessert, key: var string) =
-    if key == "nome": key = "name"           # Italian files too
-    if key == "porzioni": key = "servings"
+    if key == "title": key = "name"          # what another tool calls it
+    if key == "serves": key = "servings"
 
-  echo "nome: Zuppa inglese\nporzioni: 8".fromYaml(Dessert)
+  echo "title: Tiramisù\nserves: 8".fromYaml(Dessert)
 
 nbText: """
 ### After parsing: `postHook`
@@ -248,7 +248,7 @@ nbCode:
   let p = "flour: 1kg\nbutter: 300g\nraisins: 250g".fromYaml(Panettone)
   echo int(p.flour)
   echo p.toYaml
-  echo validate("flour: 1kg\nbutter: un etto", Panettone)
+  echo validate("flour: 1kg\nbutter: a lot", Panettone)
 
 nbText: """
 `errorTok` raises at the start of the value just read, `error` at the current position, and

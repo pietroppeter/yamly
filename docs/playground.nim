@@ -52,12 +52,12 @@ proc check(kind, src: string, strict: bool): (bool, string) =
   if e.msg.len > 0: (false, $e) else: (true, shown)
 
 const samples = {
-  "recipe": "name: Tiramisù\norigin: TV        # Treviso\nrest: 6:00        # a string: \"6:00\"\ndifficulty: easy\ntags: [dolce, no-bake]\ningredients:\n  - name: mascarpone\n    grams: 500\n  - name: savoiardi\n    grams: 300\n  - name: cocoa   # to taste\n",
-  "shop": "name: Pasticceria Cova\ncity: Milano\nseats: otto   # try 8\nopen: sì      # try true\nshipsTo:\n  - IT\n  - NO          # Norway: a string, not false\n",
-  "post": "---\ntitle: Cannoli siciliani\ndate: 2026-12-22\ntags: [Sicilia, ricotta]\ndraft: false\n---\n# Cannoli siciliani\n\nCrisp shells, sweet ricotta, candied orange.\n",
+  "recipe": "name: Tiramisù\norigin: Italy\nrest: 6:00        # a string: \"6:00\"\ndifficulty: easy\ntags: [dessert, no-bake]\ningredients:\n  - name: mascarpone\n    grams: 500\n  - name: ladyfingers\n    grams: 300\n  - name: cocoa   # to taste\n",
+  "shop": "name: Corner Bakery\ncity: Milan\nseats: eight  # try 8\nopen: yes     # try true\nshipsTo:\n  - IT\n  - NO          # Norway: a string, not false\n",
+  "post": "---\ntitle: Cannoli\ndate: 2026-12-22\ntags: [Sicily, ricotta]\ndraft: false\n---\n# Cannoli\n\nCrisp shells, sweet ricotta, candied orange.\n",
   "json": "shipsTo: [IT, NO]     # NO (Norway) is not false\npanettone: 1.10       # a float here: no type\nscoops: 0x3\nbiscotti:\n",
-  "typo": "name: Tiramisù\ndifficutly: easy   # strict mode catches this\ntags: [dolce]\n",
-  "dup": "name: Cova\nseats: 8\nseats: 12\n"}.toTable
+  "typo": "name: Tiramisù\ndifficutly: easy   # strict mode catches this\ntags: [dessert]\n",
+  "dup": "name: Corner\nseats: 8\nseats: 12\n"}.toTable
 
 proc child(f: Element, cls: string): Element = f.querySelector(("." & cls).cstring)
 
@@ -100,7 +100,7 @@ type
     model: string
     litres: int
     cleaned: bool
-  Gelateria = object
+  GelatoShop = object
     name: string
     season: Season
     serving: Serving
@@ -172,12 +172,12 @@ proc read[T](v: var T, path: string) =
 
 let form = document.getElementById("fe-form")
 if form != nil:
-  var cfg = Gelateria(name: "Gelateria del Ponte", season: summer, serving: cone, scoops: 2,
-    price: 3.5, open: true, machine: Machine(model: "Carpigiani", litres: 12, cleaned: true),
-    flavours: @["pistacchio", "nocciola", "stracciatella"])
+  var cfg = GelatoShop(name: "Gelato by the Bridge", season: summer, serving: cone, scoops: 2,
+    price: 3.5, open: true, machine: Machine(model: "Batch 12", litres: 12, cleaned: true),
+    flavours: @["pistachio", "hazelnut", "chocolate"])
   let fy = TextAreaElement(document.getElementById("fe-yaml"))
   let fstate = document.getElementById("fe-state")
-  form.innerHTML = render(cfg, "", "Gelateria").cstring
+  form.innerHTML = render(cfg, "", "GelatoShop").cstring
 
   proc state(ok: bool, text: string) =
     fstate.textContent = text.cstring
@@ -190,7 +190,7 @@ if form != nil:
 
   proc fromYamlText(e: Event) =
     var issue = YamlIssue()
-    let v = ($fy.value).fromYaml(Gelateria, issue, strict = true)
+    let v = ($fy.value).fromYaml(GelatoShop, issue, strict = true)
     if issue.msg.len == 0:
       cfg = v
       fill(cfg, "")

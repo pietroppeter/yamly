@@ -37,11 +37,11 @@ nbCode:
 
   let md = """
   ---
-  title: Cannoli siciliani
+  title: Cannoli
   date: 2026-12-22
-  tags: [Sicilia, ricotta]
+  tags: [Sicily, ricotta]
   ---
-  # Cannoli siciliani
+  # Cannoli
 
   Crisp shells, sweet ricotta, candied orange.
   """.dedent    # front matter starts at the first column
@@ -58,7 +58,7 @@ The front matter is parsed where it is, so the line numbers are those of the Mar
 """
 
 nbCode:
-  let broken = md.replace("tags: [Sicilia, ricotta]", "tags: [Sicilia, ricotta")
+  let broken = md.replace("tags: [Sicily, ricotta]", "tags: [Sicily, ricotta")
   try:
     discard broken.fromFrontMatter(Post)
   except YamlError as e:
@@ -70,7 +70,7 @@ A missing closing line is an error too, pointing at the opening one:
 
 nbCode:
   var issue = YamlIssue()
-  discard "---\ntitle: Cassata\n\n# Cassata".fromFrontMatter(Post, issue)
+  discard "---\ntitle: Panna cotta\n\n# Panna cotta".fromFrontMatter(Post, issue)
   echo issue
 
 nbText: """
@@ -81,7 +81,7 @@ type's default value (with `newHook`, if the type has one), and the whole file a
 """
 
 nbCode:
-  let plain = "# Babà\n\nNo metadata, just rum.\n"
+  let plain = "# Biscotti\n\nNo metadata, just almonds.\n"
   echo plain.fromFrontMatter(Post, body)
   echo body == plain
 
@@ -105,7 +105,7 @@ typos:
 
 nbCode:
   var e = YamlIssue()
-  discard "---\ntitle: Sfogliatella\ntgas: [Napoli]\n---\n".fromFrontMatter(Post, body, e, strict = true)
+  discard "---\ntitle: Biscotti\ntgas: [almonds]\n---\n".fromFrontMatter(Post, body, e, strict = true)
   echo e
 
 nbText: """

@@ -47,13 +47,13 @@ nbCode:
 
   let tiramisu = """
   name: Tiramisù
-  origin: TV          # Treviso: a string field gets a string
+  origin: Italy
   rest: 6:00          # "6:00", not 360 (YAML 1.1 reads it in base 60)
   difficulty: easy
   ingredients:
     - name: mascarpone
       grams: 500
-    - name: savoiardi
+    - name: ladyfingers
       grams: 300
     - name: cocoa     # to taste
   """.fromYaml(Recipe)
@@ -83,12 +83,12 @@ nbText: """
 ## Try it
 
 yammy is plain Nim, so `nim js` compiles it to JavaScript as it is. This box is the real parser,
-running in your browser as you type. Pick the type the YAML must fit; *Pasticceria* starts
+running in your browser as you type. Pick the type the YAML must fit; *Bakery* starts
 broken on purpose.
 """
 
 nbPlayground(@[
-  Choice(value: "shop", label: "Pasticceria"),
+  Choice(value: "shop", label: "Bakery"),
   Choice(value: "recipe", label: "Recipe"),
   Choice(value: "post", label: "Markdown post with front matter"),
   Choice(value: "json", label: "JsonNode (any YAML in the dialect)")], "", false,
