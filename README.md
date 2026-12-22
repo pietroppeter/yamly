@@ -14,28 +14,33 @@ No dependencies, about 1.5k lines, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it a
 import yammy, std / options
 
 type
-  Dependency = object
+  Difficulty = enum easy, medium, hard
+  Ingredient = object
     name: string
-    version: Option[string]
-  Package = object
+    grams: Option[int]
+  Recipe = object
     name: string
-    version: string
-    tags: seq[string]
-    dependencies: seq[Dependency]
+    origin: string
+    rest: string
+    difficulty: Difficulty
+    ingredients: seq[Ingredient]
 
-let p = """
-name: yammy
-version: 1.10       # a string field gets a string: "1.10", not 1.1
-tags: [yaml, nim]
-dependencies:
-  - name: nim
-    version: ">= 1.6.0"
-  - name: jsony
-""".fromYaml(Package)
+let tiramisu = """
+name: Tiramisù
+origin: TV          # Treviso: a string field gets a string
+rest: 6:00          # "6:00", not 360 (YAML 1.1 reads it in base 60)
+difficulty: easy
+ingredients:
+  - name: mascarpone
+    grams: 500
+  - name: savoiardi
+    grams: 300
+  - name: cocoa     # to taste
+""".fromYaml(Recipe)
 
-assert p.version == "1.10"
-assert p.dependencies[1].version.isNone
-echo p.toYaml
+assert tiramisu.rest == "6:00"
+assert tiramisu.ingredients[2].grams.isNone
+echo tiramisu.toYaml
 ```
 
 ## Install
@@ -46,7 +51,7 @@ nimble install https://github.com/pietroppeter/yammy
 
 ## What you get
 
-- **Typed parsing.** The field's type decides what a value is: `NO` is a string for a string field,
+- **Typed parsing.** The field's type decides what a value is: `NO` (Novara) is a string for a string field,
   `yes` is an error for a bool. Integers, floats, bool, enum, char, string, `Option`, `distinct`, `ref`,
   objects (also variants), tuples, `array`, `seq`, `set`, `HashSet`, `OrderedSet`, `Table`,
   `OrderedTable` and `JsonNode`.
@@ -55,15 +60,15 @@ nimble install https://github.com/pietroppeter/yammy
 - **Strictness that can't be argued with.** A key twice in a mapping is always an error.
   With `strict = true`, an unknown key is an error too, with a suggestion:
   ```nim
-  "nmae: candy".fromYaml(Package, strict = true)
+  "nmae: Tiramisù".fromYaml(Recipe, strict = true)
   # line 1, column 1, at nmae: Unknown key 'nmae'. Did you mean 'name'?
   ```
 - **Errors that point at the problem**: 1-based line and column at the token, the path of the value,
   and the line with a caret.
   ```
-  line 4, column 9, at db.port: Invalid integer: eighty
-   4 |   port: eighty
-     |         ^
+  line 7, column 15, at cakes[0].slices: Invalid integer: otto
+   7 |       slices: otto
+     |               ^
   ```
   Also as data, never raising, for editors and web pages:
   `validate(s, T)` returns a `YamlIssue` (`msg`, `line`, `column`, `offset`, `path`, `snippet`).

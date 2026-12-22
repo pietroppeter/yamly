@@ -7,19 +7,23 @@ import std/[dom, options, strutils, json, tables]
 import yammy
 
 type
-  Dependency = object
+  Difficulty = enum easy, medium, hard
+  Ingredient = object
     name: string
-    version: Option[string]
-  Package = object
+    grams: Option[int]
+  Recipe = object
     name: string
-    version: string
+    origin: string
+    rest: string
+    difficulty: Difficulty
     tags: seq[string]
-    dependencies: seq[Dependency]
-  Server = object
-    host: string
-    port: int
-    debug: bool
-    allowed: seq[string]
+    ingredients: seq[Ingredient]
+  Shop = object
+    name: string
+    city: string
+    seats: int
+    open: bool
+    provinces: seq[string]
   Post = object
     title: string
     date: string
@@ -31,11 +35,11 @@ proc check(kind, src: string, strict: bool): (bool, string) =
   var e = YamlIssue()
   var shown = ""
   case kind
-  of "package":
-    let v = src.fromYaml(Package, e, strict)
+  of "recipe":
+    let v = src.fromYaml(Recipe, e, strict)
     shown = v.toYaml
-  of "server":
-    let v = src.fromYaml(Server, e, strict)
+  of "shop":
+    let v = src.fromYaml(Shop, e, strict)
     shown = v.toYaml
   of "post":
     var body = ""
@@ -48,12 +52,12 @@ proc check(kind, src: string, strict: bool): (bool, string) =
   if e.msg.len > 0: (false, $e) else: (true, shown)
 
 const samples = {
-  "package": "name: yammy\nversion: 0.1.0\ntags: [yaml, nim]\ndependencies:\n  - name: nim\n    version: \">= 1.6.0\"\n  - name: jsony\n",
-  "server": "host: 0.0.0.0\nport: eighty   # try 80\ndebug: no     # try false\nallowed:\n  - NO\n  - SE\n",
-  "post": "---\ntitle: Candy YAML\ndate: 2026-12-21\ntags: [nim, yaml]\ndraft: false\n---\n# Candy YAML\n\nThe post itself, in Markdown.\n",
-  "json": "countries: [GB, NO]   # NO stays a string\nversion: 1.10\nhex: 0x10\nempty:\n",
-  "typo": "name: yammy\nvresion: 0.1.0   # strict mode catches this\ntags: [yaml, nim]\n",
-  "dup": "host: localhost\nport: 80\nport: 8080\n"}.toTable
+  "recipe": "name: Tiramisù\norigin: TV        # Treviso\nrest: 6:00        # a string: \"6:00\"\ndifficulty: easy\ntags: [dolce, no-bake]\ningredients:\n  - name: mascarpone\n    grams: 500\n  - name: savoiardi\n    grams: 300\n  - name: cocoa   # to taste\n",
+  "shop": "name: Pasticceria Cova\ncity: Milano\nseats: otto   # try 8\nopen: sì      # try true\nprovinces:\n  - MI\n  - NO          # Novara: a string\n",
+  "post": "---\ntitle: Cannoli siciliani\ndate: 2026-12-22\ntags: [Sicilia, ricotta]\ndraft: false\n---\n# Cannoli siciliani\n\nCrisp shells, sweet ricotta, candied orange.\n",
+  "json": "provinces: [TV, NO]   # NO is Novara, not false\npanettone: 1.10       # a float here: no type\nscoops: 0x3\nbiscotti:\n",
+  "typo": "name: Tiramisù\ndifficutly: easy   # strict mode catches this\ntags: [dolce]\n",
+  "dup": "name: Cova\nseats: 8\nseats: 12\n"}.toTable
 
 proc child(f: Element, cls: string): Element = f.querySelector(("." & cls).cstring)
 
@@ -90,22 +94,22 @@ for f in document.querySelectorAll("figure.checker"):
 # object a fieldset, a seq[string] one line per entry. Form and YAML edit each other.
 
 type
-  Mode = enum development, staging, production
-  LogLevel = enum debug, info, warning, error
-  Database = object
-    host: string
-    port: int
-    ssl: bool
-  AppConfig = object
+  Season = enum winter, spring, summer, autumn
+  Serving = enum cup, cone, brioche
+  Machine = object
+    model: string
+    litres: int
+    cleaned: bool
+  Gelateria = object
     name: string
-    mode: Mode
-    logLevel: LogLevel
-    workers: int
-    timeout: float
-    maintenance: bool
-    contact: Option[string]
-    database: Database
-    allowedHosts: seq[string]
+    season: Season
+    serving: Serving
+    scoops: int
+    price: float
+    open: bool
+    note: Option[string]
+    machine: Machine
+    flavours: seq[string]
 
 func fid(path: string): string = "f" & path.replace('.', '-')
 
@@ -168,11 +172,12 @@ proc read[T](v: var T, path: string) =
 
 let form = document.getElementById("fe-form")
 if form != nil:
-  var cfg = AppConfig(name: "candy-shop", mode: staging, logLevel: info, workers: 4, timeout: 2.5,
-    database: Database(host: "db.local", port: 5432, ssl: true), allowedHosts: @["shop.example", "NO.example"])
+  var cfg = Gelateria(name: "Gelateria del Ponte", season: summer, serving: cone, scoops: 2,
+    price: 3.5, open: true, machine: Machine(model: "Carpigiani", litres: 12, cleaned: true),
+    flavours: @["pistacchio", "nocciola", "stracciatella"])
   let fy = TextAreaElement(document.getElementById("fe-yaml"))
   let fstate = document.getElementById("fe-state")
-  form.innerHTML = render(cfg, "", "AppConfig").cstring
+  form.innerHTML = render(cfg, "", "Gelateria").cstring
 
   proc state(ok: bool, text: string) =
     fstate.textContent = text.cstring
@@ -185,7 +190,7 @@ if form != nil:
 
   proc fromYamlText(e: Event) =
     var issue = YamlIssue()
-    let v = ($fy.value).fromYaml(AppConfig, issue, strict = true)
+    let v = ($fy.value).fromYaml(Gelateria, issue, strict = true)
     if issue.msg.len == 0:
       cfg = v
       fill(cfg, "")
