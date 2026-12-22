@@ -41,3 +41,10 @@ One compatibility module (`yammy/nimony.nim`) under `when defined(nimony)`; Nim-
 `docs/*.nim` in candy style, built into `docs/_site/` and deployed to GitHub Pages from master; no
 committed HTML; the API page from `nim jsondoc`; docs dependencies pinned in `docs/deps.sh`.
 *Why:* examples that run can't go stale (tabelline's setup, smaller).
+
+### 9. Several documents, with their own calls · proposed (2026-12-22)
+`fromYamlDocs` and `yamlDocs` read a stream of documents separated by `---`, each into the same
+type (an object variant for different kinds); empty documents are skipped. `fromYaml` still refuses
+a second document, pointing to `fromYamlDocs`. Replaces the "multiple documents" part of 2.
+*Why:* streams (Kubernetes-style manifests, logs) are common; a stray `---` in a single-document file
+is still caught.

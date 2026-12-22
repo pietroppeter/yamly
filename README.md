@@ -72,6 +72,8 @@ nimble install https://github.com/pietroppeter/yammy
   ```
   Also as data, never raising, for editors and web pages:
   `validate(s, T)` returns a `YamlIssue` (`msg`, `line`, `column`, `offset`, `path`, `snippet`).
+- **Several documents.** `fromYamlDocs(s, T)` (or the iterator `yamlDocs`) reads a stream of
+  documents separated by `---`, each into a `T`.
 - **Front matter.** `fromFrontMatter(markdown, T, body)` reads the yaml between the first two `---`
   lines into `T` and gives you the rest; errors report lines of the whole file.
   `splitFrontMatter` only splits.

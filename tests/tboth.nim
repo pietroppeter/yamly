@@ -122,7 +122,7 @@ block:
   fails(Server, "name: &a x", "anchors, aliases, tags and directives are not supported")
   fails(Server, "port: 1\n\tdebug: true", "Tabs are not allowed")
   fails(Server, "tags: [a, b", "Unterminated flow sequence")
-  fails(Server, "name: a\n---\nname: b", "Multiple documents are not supported")
+  fails(Server, "name: a\n---\nname: b", "A second document: use fromYamlDocs")
   fails(uint8, "256", "Integer out of range")
   fails(Db, "host: a\nhost: b", "Duplicate key 'host' (first at line 1)")
   fails(Db, "{port: 1, port: 2}", "Duplicate key 'port'")
@@ -178,6 +178,26 @@ block:
   discard "---\ntitle: x\nlang: it\n...\nbody".fromFrontMatter(Page, e, strict = true)
   check("front matter strict", e.line == 3 and "Unknown key 'lang'" in e.msg)
   echo "front matter"
+
+# multiple documents
+block:
+  var e = YamlIssue()
+  let docs = fromYamlDocs("# menu\nhost: a\n---\nhost: b\n...\n---\n---\nhost: c\n...\nhost: d\n", Db, e)
+  check("docs", e.msg == "" and docs.len == 4 and docs[1].host == "b" and docs[3].host == "d")
+  var n = 0
+  try:
+    for d in yamlDocs("host: a\n---\nhost: b\n", Db):
+      n += d.host.len
+  except:
+    discard
+  check("yamlDocs", n == 2)
+  check("docs scalars", fromYamlDocs("--- 1\n--- 2\n", int, e).len == 2)
+  check("docs empty", fromYamlDocs("", int, e).len == 0 and e.msg == "")
+  discard fromYamlDocs("host: a\n---\nport: x\n", Db, e)
+  check("docs error line", e.line == 3 and e.path == "port")
+  discard fromYamlDocs("host: a\n---\nhots: b\n", Db, e, strict = true)
+  check("docs strict", "Did you mean 'host'" in e.msg)
+  echo "documents"
 
 # dump, and back
 block:

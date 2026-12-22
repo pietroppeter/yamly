@@ -11,8 +11,11 @@ below is an error, with a line, a column and a message saying it is not supporte
 
 ## Documents
 
-- One document per input. An optional `---` may start it and an optional `...` may end it.
-  A second `---` is an error (`Multiple documents are not supported.`).
+- `fromYaml` reads one document. An optional `---` may start it and an optional `...` may end
+  it; a second document is an error that points to `fromYamlDocs`.
+- **Several documents** (a stream): `fromYamlDocs` and the iterator `yamlDocs` read documents
+  separated by `---` lines, each into the same type. `...` may end a document; after it the next
+  one may start without `---`. Empty documents are skipped. Lines and columns are the stream's.
 - An empty document, or `null`, gives the default value of the type.
 - **Front matter**: a Markdown (or any text) file can start with a yaml document between a first
   line `---` and the next line `---` (or `...`). `fromFrontMatter` reads only that part, and
@@ -83,7 +86,7 @@ These are errors, each with its own message:
 - anchors (`&a`), aliases (`*a`) and merge keys (`<<: *a`)
 - tags (`!!str`, `!custom`) and directives (`%YAML`)
 - complex mapping keys (`? key`) and YAML sets written with `?`
-- multiple documents in one input
+- several documents where one is expected (`fromYaml`); `fromYamlDocs` reads them
 - tabs as whitespace
 
 A config file is easier to read without them, and anchors are where

@@ -106,6 +106,8 @@ nbCards(@[
     "always an error; in strict mode, unknown keys too."),
   ("frontmatter.html", "Front matter", "The YAML at the top of a Markdown file, into a type, " &
     "with the body apart."),
+  ("documents.html", "Several documents", "A stream of documents separated by `---`, one " &
+    "at a time, also of different kinds."),
   ("types.html", "Types & hooks", "Every type yammy reads and writes, and the jsony-style hooks " &
     "to change how."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &

@@ -13,6 +13,7 @@ const
     ("dialect", "The dialect"),
     ("errors", "Errors & strict mode"),
     ("frontmatter", "Front matter"),
+    ("documents", "Several documents"),
     ("types", "Types & hooks"),
     ("js", "In the browser"),
     ("api", "API"),

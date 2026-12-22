@@ -1263,7 +1263,7 @@ proc fromYaml*[T](y: var YamlParseContext, x: typedesc[T]): T =
     y.idx = y.data.len
   if y.hasChar:
     if y.isDocMarker:
-      y.error("Multiple documents are not supported.")
+      y.error("A second document: use fromYamlDocs (or yamlDocs) to read several.")
     y.error("Unexpected content after value.")
 
 proc fromYaml*[T](s: string, x: typedesc[T], strict = false): T =
@@ -1308,6 +1308,55 @@ proc fromFrontMatter*[T](s: string, x: typedesc[T], body: var string, strict = f
   var y = newYamlParseContext(s, strict)
   result = y.fromFrontMatter(T)
   body = s[y.idx ..< s.len]
+
+proc nextDoc*[T](y: var YamlParseContext, v: var T): bool =
+  ## parses the next document of a stream (several documents separated by `---`) into `v`.
+  ## Empty documents are skipped. Returns false when there are no more documents.
+  while true:
+    discard y.eatSpaceAndComments
+    if not y.hasChar:
+      return false
+    if y.isDocMarker:
+      if y.data.continuesWith("...", y.idx): # an end marker with no document before it
+        y.idx = afterLine(y.data, y.idx)
+        continue
+      inc y.idx, 3
+      discard y.eatSpaceAndComments
+      if not y.hasChar:
+        return false
+      if y.isDocMarker: # `---` right after `---`: an empty document
+        continue
+    y.ind = -1
+    y.owner = ownerTop
+    y.flow = 0
+    y.path.setLen 0
+    v = default(T)
+    y.parseHook(v)
+    discard y.eatSpaceAndComments
+    if y.hasChar and y.isDocMarker and y.data.continuesWith("...", y.idx):
+      y.idx = afterLine(y.data, y.idx) # after an end marker a document may start without `---`
+    elif y.hasChar and not y.isDocMarker:
+      y.error("Unexpected content after value.")
+    return true
+
+iterator yamlDocs*[T](s: string, x: typedesc[T], strict = false): T {.sideEffect.} =
+  ## the documents of a yaml stream (separated by `---`, optionally ended by `...`), one at a
+  ## time, each parsed into a `T`. Empty documents are skipped.
+  var
+    y = newYamlParseContext(s, strict)
+    v = default(T)
+  while y.nextDoc(v):
+    yield v
+
+proc fromYamlDocs*[T](s: string, x: typedesc[T], strict = false): seq[T] =
+  ## every document of a yaml stream (separated by `---`), each parsed into a `T`.
+  ## Empty documents are skipped; errors give lines and columns of the whole stream.
+  result = @[]
+  var
+    y = newYamlParseContext(s, strict)
+    v = default(T)
+  while y.nextDoc(v):
+    result.add v
 
 when defined(release):
   {.pop.}
@@ -1364,6 +1413,19 @@ proc fromFrontMatter*[T](s: string, x: typedesc[T], err: var YamlIssue, strict =
   ## Like `fromFrontMatter(s, T)`, but never raises: on error `err` gets the issue.
   var body = ""
   result = fromFrontMatter(s, T, body, err, strict)
+
+proc fromYamlDocs*[T](s: string, x: typedesc[T], err: var YamlIssue, strict = false): seq[T] =
+  ## Like `fromYamlDocs(s, T)`, but never raises: on error `err` gets the issue and the
+  ## result is empty.
+  var
+    y = newYamlParseContext(s, strict)
+    v = default(T)
+  result = @[]
+  y.catching(err):
+    while y.nextDoc(v):
+      result.add v
+  if err.msg.len > 0:
+    result = @[]
 
 proc validate*[T](s: string, x: typedesc[T], strict = false): YamlIssue =
   ## Checks that `s` is a valid `T` in yaml. Returns the first issue, or one with
