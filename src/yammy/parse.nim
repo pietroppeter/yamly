@@ -303,11 +303,16 @@ proc atScalarEnd(y: YamlParseContext, start: int): bool =
 proc parsePlainLine(y: var YamlParseContext): string =
   ## parses a single line plain scalar (stripped of trailing whitespace)
   let start = y.idx
-  while y.hasChar and not y.atScalarEnd(start):
+  while y.hasChar:
+    if y.ch in {':', '#'} + lineBreaks + flowIndicators and y.atScalarEnd(start): # (only these can end it)
+      break
     inc y
   if y.hasChar and y.ch == '#' and y.data[y.idx - 1] == '\t':
     y.errorAt(y.idx - 1, "Tabs are not allowed as whitespace.")
-  y.data[start ..< y.idx].strip(leading = false, chars = {' ', '\t'})
+  var last = y.idx - 1
+  while last >= start and y.data[last] in {' ', '\t'}:
+    dec last
+  y.data.substr(start, last)
 
 proc parseSymbol*(y: var YamlParseContext): string =
   ## parses a single line plain scalar and returns it
@@ -460,9 +465,13 @@ proc parseDoubleQuoted*(y: var YamlParseContext): string =
       keep = result.len
     of '\n', '\r':
       y.foldLineBreak(result, keep)
-    else:
-      result.add y.ch
-      inc y
+    else: # a run of plain characters, copied at once
+      var j = y.idx + 1
+      while j < y.data.len and y.data[j] notin {'"', '\\', '\n', '\r'}:
+        inc j
+      if result.len == 0: result = y.data.substr(y.idx, j - 1)
+      else: result.add y.data.substr(y.idx, j - 1)
+      y.idx = j
 
 proc parseSingleQuoted*(y: var YamlParseContext): string =
   ## parses a single quoted string, current char must be `'`
@@ -878,22 +887,20 @@ proc foundText*(y: YamlParseContext): string =
 type SeenKeys = object
   ## the keys of a mapping so far, with their offsets: a list while it is small (most mappings),
   ## a table once it is big, so a mapping of many keys is not quadratic
-  keys: seq[string]
-  at: seq[int]
+  keys: seq[tuple[key: string, at: int]]
   table: Table[string, int]
 
 proc checkKey(y: var YamlParseContext, seen: var SeenKeys, key: string) =
   ## a key can appear only once in a mapping (to be called right after parseKey)
   var first = -1
   if seen.keys.len < 16:
-    for i in 0 ..< seen.keys.len:
-      if seen.keys[i] == key:
-        first = seen.at[i]
-    seen.keys.add key
-    seen.at.add y.tok
+    for k in seen.keys:
+      if k.key == key:
+        first = k.at
+    seen.keys.add (key, y.tok)
     if seen.keys.len == 16 and first < 0:
-      for i in 0 ..< 16:
-        seen.table[seen.keys[i]] = seen.at[i]
+      for k in seen.keys:
+        seen.table[k.key] = k.at
   elif key in seen.table:
     first = seen.table.getOrDefault(key)
   else:
@@ -1293,8 +1300,13 @@ when not defined(nimony):
 
 type FieldsDone = object
   ## the keys of an object so far: the fields they set, and the ones that match no field
-  names, skipped: seq[string]
-  at, skippedAt: seq[int]
+  fields, skipped: seq[tuple[name: string, at: int]]
+
+func has(done: FieldsDone, name: string): bool =
+  result = false
+  for f in done.fields:
+    if f.name == name:
+      return true
 
 proc fieldNames[T](v: T): seq[string] =
   ## the names of the fields of `v` (of an object variant: with those of its current branch)
@@ -1308,17 +1320,17 @@ proc checkBranch(y: var YamlParseContext, done: FieldsDone, key: string, before,
   var
     early = ""
     at = -1
-  for i in 0 ..< done.names.len:
-    if done.names[i] notin names:
-      early = done.names[i]
-      at = done.at[i]
+  for f in done.fields:
+    if f.name notin names:
+      early = f.name
+      at = f.at
       break
   if at < 0:
-    for i in 0 ..< done.skipped.len:
+    for s in done.skipped:
       for name in names:
-        if at < 0 and name notin before and fieldMatches(name, done.skipped[i]):
-          early = done.skipped[i]
-          at = done.skippedAt[i]
+        if at < 0 and name notin before and fieldMatches(name, s.name):
+          early = s.name
+          at = s.at
   if at >= 0:
     if y.path.len > 0:
       y.path[y.path.len - 1] = early
@@ -1340,10 +1352,9 @@ proc parseFields[T](y: var YamlParseContext, v: var T, key: string,
     when isField(name, disc):
       if not found and fieldMatches(name, k):
         found = true
-        if name in done.names:
+        if done.has(name):
           y.errorTok("Key '" & key & "' sets field '" & name & "' again.")
-        done.names.add name
-        done.at.add at
+        done.fields.add (name, at)
         y.parseHook(e)
   when defined(nimony):
     if found:
@@ -1361,13 +1372,12 @@ proc parseFields[T](y: var YamlParseContext, v: var T, key: string,
       var names = fieldNames(v) # (the discriminator too: it is a valid key)
       when not defined(nimony): # (Nimony doesn't know which field is the discriminator)
         when disc != "":
-          if disc notin done.names:
+          if not done.has(disc):
             for name in branchFieldNames(T):
               if fieldMatches(name, k):
                 y.errorTok("Key '" & key & "' is not a field of the default branch: put '" & disc & "' first.")
       y.unknownKey(key, names)
-    done.skipped.add k
-    done.skippedAt.add at
+    done.skipped.add (k, at)
     y.skipValue
 
 proc isNamed[T: tuple](v: T): bool =
@@ -1411,10 +1421,9 @@ when not defined(nimony):
       when compiles(renameHook(v, k)):
         renameHook(v, k)
       if fieldMatches(disc, k):
-        if disc in done.names:
+        if done.has(disc):
           y.errorTok("Key '" & key & "' sets field '" & disc & "' again.")
-        done.names.add disc
-        done.at.add y.tok
+        done.fields.add (disc, y.tok)
         let before = fieldNames(v)
         var d: typeof(v.discriminatorField(disc))
         y.parseHook(d)
