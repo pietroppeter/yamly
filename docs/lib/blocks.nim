@@ -1,6 +1,6 @@
 ## The custom blocks of the yammy docs. Classes only: every style is in style.nim.
-import std/[strformat, strutils, os, osproc]
-import nimib
+import std/[strformat, strutils, os, osproc, json]
+import nimib, nimib/highlight
 
 func esc*(s: string): string = s.multiReplace(("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;"))
 proc inlineMd*(md: string): string = markdownToHtml(md).strip.replace("<p>", "").replace("</p>", "")
@@ -140,3 +140,15 @@ proc playgroundJs*(): string =
 template nbPlaygroundScript* =
   ## the script of every checker and form editor on the page: put it after the last one
   nbScript(playgroundJs())
+
+newNbBlock(NbPageSource):
+  file: string
+  code: string
+  toHtml:
+    &"""<details class="fold page-source"><summary>The source of this page: <code>{esc(blk.file)}</code></summary><pre><code class="hljs nim">{highlightNim(blk.code)}</code></pre></details>"""
+
+template nbPageSource* =
+  ## The nimib source of this page, folded, at the end.
+  let slug = nb.doc.context{"yammy_slug"}.getStr
+  nb.add newNbPageSource(file = "docs/" & slug & ".nim",
+    code = readFile(currentSourcePath().parentDir.parentDir / slug & ".nim"))
