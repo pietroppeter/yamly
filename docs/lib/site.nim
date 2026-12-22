@@ -1,6 +1,6 @@
 ## What every page of the yammy docs shares: the list of pages, the header with the menu, the
 ## footer, and the finishing steps after nbSave (contents, highlighting).
-## A page is `docs/<slug>.nim`; `nim r docs/build.nim` builds them all into docs/_site/.
+## A page is `docs/<slug>.nim`; `nim r -d:release docs/build.nim` builds them all into docs/_site/.
 import std/[os, json, strutils]
 import nimib
 import style, toc, highlight
@@ -13,8 +13,12 @@ const
     ("dialect", "The dialect"),
     ("errors", "Errors & strict mode"),
     ("frontmatter", "Front matter"),
+    ("documents", "Several documents"),
     ("types", "Types & hooks"),
     ("js", "In the browser"),
+    ("performance", "Performance"),
+    ("nimony", "On Nimony"),
+    ("inside", "How it works"),
     ("api", "API"),
   ]
 

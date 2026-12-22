@@ -41,7 +41,7 @@ jobs:
       - run: sh docs/deps.sh
 
       - name: Build the pages
-        run: nim r docs/build.nim
+        run: nim r -d:release -d:nimibQuiet docs/build.nim
 
       - uses: actions/upload-pages-artifact@v3
         with:

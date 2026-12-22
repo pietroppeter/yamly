@@ -12,3 +12,10 @@ nimcache
 !.github/
 !.gitignore
 *.js
+tests/corpus/yts/
+tests/corpus/yts-src/
+tests/corpus/nimyaml/
+tests/corpus/real/
+bench/deps/
+bench/recipes.yaml
+bench/recipes.json

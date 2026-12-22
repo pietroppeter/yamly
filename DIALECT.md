@@ -11,8 +11,11 @@ below is an error, with a line, a column and a message saying it is not supporte
 
 ## Documents
 
-- One document per input. An optional `---` may start it and an optional `...` may end it.
-  A second `---` is an error (`Multiple documents are not supported.`).
+- `fromYaml` reads one document. An optional `---` may start it and an optional `...` may end
+  it; a second document is an error that points to `fromYamlDocs`.
+- **Several documents** (a stream): `fromYamlDocs` and the iterator `yamlDocs` read documents
+  separated by `---` lines, each into the same type. `...` may end a document; after it the next
+  one may start without `---`. Empty documents are skipped. Lines and columns are the stream's.
 - An empty document, or `null`, gives the default value of the type.
 - **Front matter**: a Markdown (or any text) file can start with a yaml document between a first
   line `---` and the next line `---` (or `...`). `fromFrontMatter` reads only that part, and
@@ -34,7 +37,10 @@ below is an error, with a line, a column and a message saying it is not supporte
   ```
 - Flow style: `{name: Cova, city: Milano}`. Flow collections can span lines and nest,
   but cannot contain block collections.
-- Keys are plain or quoted strings on one line. Complex keys (`? key`) are not supported.
+- Keys are plain or quoted strings on one line, with their `:` on the same line. Complex keys
+  (`? key`), collections as keys and empty keys are not supported.
+- Inside a flow sequence a mapping needs its braces: `[{tiramisù: 6}]`, not `[tiramisù: 6]`.
+- The lines of a flow collection or of a quoted string are indented more than their key or dash.
 - **A key can appear only once** in a mapping. A second one is always an error, also when it
   differs only by style (`user_name` and `user-name` both set the field `userName`).
 - Into an object: a key matches a field when it is equal to its name, or equal up to style
@@ -82,9 +88,16 @@ These are errors, each with its own message:
 
 - anchors (`&a`), aliases (`*a`) and merge keys (`<<: *a`)
 - tags (`!!str`, `!custom`) and directives (`%YAML`)
-- complex mapping keys (`? key`) and YAML sets written with `?`
-- multiple documents in one input
+- complex mapping keys (`? key`), YAML sets written with `?`, collections and empty strings as keys
+- keys and their `:` on different lines, and mappings without braces inside flow sequences
+- several documents where one is expected (`fromYaml`); `fromYamlDocs` reads them
 - tabs as whitespace
+
+How this holds up on real YAML: run on the 402 cases of the official
+[YAML test suite](https://github.com/yaml/yaml-test-suite), yammy reads 172 of the valid ones to
+the suite's own JSON, refuses the other 136 with one of the rules above, and refuses all 94
+invalid ones. It never gives a different value and never accepts invalid YAML
+(`tests/corpus/yts.nim`, run in CI).
 
 A config file is easier to read without them, and anchors are where
 [billion laughs](https://en.wikipedia.org/wiki/Billion_laughs_attack) documents come from.

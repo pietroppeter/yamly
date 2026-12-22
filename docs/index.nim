@@ -106,10 +106,17 @@ nbCards(@[
     "always an error; in strict mode, unknown keys too."),
   ("frontmatter.html", "Front matter", "The YAML at the top of a Markdown file, into a type, " &
     "with the body apart."),
+  ("documents.html", "Several documents", "A stream of documents separated by `---`, one " &
+    "at a time, also of different kinds."),
   ("types.html", "Types & hooks", "Every type yammy reads and writes, and the jsony-style hooks " &
     "to change how."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &
     "from a type."),
+  ("performance.html", "Performance", "Next to NimYAML, openparser, std/json and Python's " &
+    "YAML libraries, on the same data; nothing quadratic."),
+  ("nimony.html", "On Nimony", "The same code on Nim 3's compiler: what differs, and how yammy " &
+    "deals with it."),
+  ("inside.html", "How it works", "All of yammy, every line, explained in the order of the files."),
   ("api.html", "API", "Every exported name, from the source."),
 ])
 
@@ -150,10 +157,10 @@ ecosystem, with the same nine documents read by three of them, is in
 yammy compiles with [Nimony](https://github.com/nim-lang/nimony), the compiler that becomes Nim 3,
 from the same code: `parse.nim` and `dump.nim` import one small compatibility module,
 `yammy/nimony.nim`, when `defined(nimony)`. CI runs the shared tests on a pinned Nimony.
-Scalars, strings, objects, `seq`, `array`, `set`, `Option`, `ref`, strict mode, front matter and
-errors as data work there; `JsonNode`, tables, tuples, variants, `distinct` and hooks are Nim only,
-for now. Nimony raises error codes, not exception objects: use `validate`, or the overloads that
-take `err`, to get the issue.
+Every type and hook works there too (only `OrderedSet` waits for Nimony's std), and untyped
+values are Nimony's own `JsonTree`. Nimony raises error codes, not exception objects: use
+`validate`, or the overloads that
+take `err`, to get the issue. How it works, step by step: [yammy on Nimony](nimony.html).
 """
 
 nbPlaygroundScript

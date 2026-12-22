@@ -59,6 +59,7 @@ td code,th code{font-size:12px}
 .tabella table{display:table;width:auto;min-width:100%}
 .tabella td,.tabella th{min-width:7rem}
 .tabella td:nth-child(n+2){min-width:9rem}
+.tabella:has(td.tb_right) td.tb_right,.tabella:has(td.tb_right) th.tb_right{min-width:4.5rem}
 /* code: small, scrolling inside its box, highlighted at build time (nimib-theme) */
 body pre{overflow-x:auto;background:var(--code-bg);border:2px solid var(--line);border-radius:12px;padding:.6rem .75rem;margin:.6rem 0}
 body pre > code{display:block;overflow-x:auto;font:13px/1.45 var(--mono);background:transparent;padding:0;white-space:pre;overflow-wrap:normal}
@@ -92,6 +93,9 @@ aside.note ul{margin:.3rem 0;padding-left:1.1rem}
 details.fold{margin:.8rem 0;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:.3rem .8rem}
 details.fold summary{cursor:pointer;font:600 .98rem/1.5 var(--round)}
 figure.yamldoc{margin:1rem 0}
+figure.src{margin:1rem 0}
+figure.src figcaption{font:600 .8rem/1.4 var(--round);color:var(--muted);margin:0 0 .2rem .3rem}
+figure.src figcaption a{color:inherit}
 figure.yamldoc figcaption{font:600 .85rem/1.4 var(--round);color:var(--muted);margin:0 0 .2rem .3rem}
 figure.yamldoc pre{border-color:var(--mint-hi);background:#fbfffd}
 /* the playground: yammy compiled to JS */

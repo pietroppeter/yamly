@@ -72,6 +72,8 @@ nimble install https://github.com/pietroppeter/yammy
   ```
   Also as data, never raising, for editors and web pages:
   `validate(s, T)` returns a `YamlIssue` (`msg`, `line`, `column`, `offset`, `path`, `snippet`).
+- **Several documents.** `fromYamlDocs(s, T)` (or the iterator `yamlDocs`) reads a stream of
+  documents separated by `---`, each into a `T`.
 - **Front matter.** `fromFrontMatter(markdown, T, body)` reads the yaml between the first two `---`
   lines into `T` and gives you the rest; errors report lines of the whole file.
   `splitFrontMatter` only splits.
@@ -79,6 +81,12 @@ nimble install https://github.com/pietroppeter/yammy
   (`"no"`, `"1.10"`, `"y"`) is quoted, so it reads back the same everywhere.
 - **Hooks, as in jsony**: `newHook` (defaults), `renameHook`, `postHook`, or a whole `parseHook`;
   `skipHook` and `dumpHook` for dumping.
+- **Checked against real YAML.** CI runs the official YAML test suite (402 cases) and 491 real
+  files: yammy refuses some valid YAML, always for a rule of the dialect, but never reads a value
+  wrong, never accepts invalid YAML, and never crashes.
+- **Not slow by accident.** Into types, about as fast as std/json reads the same data as JSON,
+  faster than NimYAML and openparser, and 15 to 1500 times faster than Python's YAML libraries;
+  linear in the size of the input ([Performance](https://pietroppeter.github.io/yamly/performance.html)).
 
 ## Compared
 
@@ -103,11 +111,15 @@ yammy also compiles with [Nimony](https://github.com/nim-lang/nimony) (the compi
 Nim 3), from the same code: `parse.nim` and `dump.nim` import one compatibility module,
 `src/yammy/nimony.nim`, under `when defined(nimony)`. CI runs `tests/tboth.nim` on a pinned Nimony.
 
-- On Nimony: integers, floats, bool, enum, char, string, `Option`, `ref`, objects, `seq`, `array`, `set`,
-  flow style, strict mode, front matter, errors as data, and `toYaml` for all of them.
-- Not yet: `JsonNode`, tables and hash sets, tuples, object variants, `distinct`, hooks.
+- On Nimony: every type yammy reads on Nim (integers, floats, bool, enum, char, string, `Option`,
+  `ref`, objects, object variants, `seq`, `array`, `set`, tuples, `distinct`, `Table`,
+  `OrderedTable`, `HashSet`) and the hooks, flow style, strict mode, front matter, several
+  documents, errors as data, and `toYaml` for all of them.
+- Untyped values are Nimony's own `JsonTree` (Nim: `JsonNode`). Not yet: `OrderedSet`, which
+  Nimony's std/sets doesn't have.
 - Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare `ValueError`
   there. Use `validate`, or the overloads with `err`, to get the issue.
+- How it works: [yammy on Nimony](https://pietroppeter.github.io/yamly/nimony.html).
 
 ## Development
 

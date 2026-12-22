@@ -3,15 +3,25 @@
 ## `when defined(nimony)`; the rest of yammy is the same code for both compilers.
 ##
 ## What is different in Nimony, and how yammy deals with it:
-## - Exceptions are `ErrorCode` values, no exception objects: yammy keeps the message in its
-##   context (`YamlParseContext.err`) and raises `ValueError` (see `error` in parse.nim).
-##   `fromYaml(s, T, err)` returns the message on both compilers.
-## - Every proc that can raise says so (`{.raises.}`): parse.nim pushes it on all its procs.
-## - Generic bodies are checked before instantiation, so `when T is object` doesn't make
-##   `fieldPairs` available: that needs an overload constrained to `object` (yammy has it).
-## - Not yet in Nimony's std, so not in yammy-on-Nimony (yet): JsonNode values (Nimony's
-##   `std/json` is a read-only NIF view), macros that read types (`getTypeInst`, used for
-##   object variants), `isNamedTuple`/`tupleLen` (tuples), `HashSet`/`Table` overloads.
+## - Exceptions are `ErrorCode` values, no exception objects: yammy keeps the issue in its
+##   context (`YamlParseContext.issue`) and raises `ValueError` (see `errorAt` in parse.nim).
+##   `fromYaml(s, T, err)` and `validate` return the issue on both compilers.
+## - Every proc that can raise says so (`{.raises.}`): parse.nim pushes it on all its procs
+##   after the helpers that never raise.
+## - Generic bodies are checked before instantiation: each kind of type gets its own overload
+##   (`[T: object]`, `[T: tuple]`, `Table[K, V]`, `OrderedTable[K, V]`), no type classes like
+##   `Table | OrderedTable` as parameter types, and `fieldPairs` loops live in procs, not in
+##   templates. A HashSet's element type must be `Keyable`.
+## - `isNamedTuple` is not in Nimony's typetraits yet: unnamed tuple fields are `Field0`,
+##   `Field1`..., so that is how yammy tells them apart.
+## - Macros can't read a type yet (no `getTypeImpl`), but Nimony lets you assign an object
+##   variant's discriminator, and then `fieldPairs` walks the new branch: so variants work
+##   with plain `fieldPairs`, and no macro is needed.
+## - `std/json` is a NIF token tree made by its parser (`JsonTree`, read through `JsonNode`
+##   cursors): yammy writes JSON text and lets `parseJson` build it. Dump with
+##   `tree.root.toYaml`.
+## - Not in Nimony yet, so Nim only: `OrderedSet` (Nimony's std/sets has HashSet only).
+## - Missing from Nimony's strutils: `nimIdentNormalize`, `parseEnum`, `parseFloat`: below.
 import std/[strutils, parseutils]
 export strutils
 
