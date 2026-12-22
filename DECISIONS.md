@@ -54,3 +54,11 @@ Every type and hook works on Nimony, from the same code; only `OrderedSet` stays
 Nimony's std yet). Untyped values are `JsonNode` on Nim and Nimony's `JsonTree` there. Object
 variants use no macro on Nimony: it lets you assign the discriminator. Extends 7.
 *Why:* Pietro asked for "full featured Nimony"; gating features made two libraries to explain.
+
+### 11. The YAML test suite and real files guard the dialect · proposed (2026-12-22)
+CI runs the official YAML test suite and ~490 real files (GitHub workflows, Kubernetes,
+docker-compose, linguist's `languages.yml`), pinned. yammy may refuse valid YAML, but only for
+a rule of the dialect; it may never give a value other than the suite's JSON (or NimYAML's, for
+the real files), accept invalid YAML, or crash.
+*Why:* a subset is only safe if what it reads, it reads right; the suite found 7 wrong values
+and 23 kinds of invalid YAML yammy used to accept.

@@ -226,6 +226,8 @@ proc eatSpaceAndComments*(y: var YamlParseContext): int =
     of '\t':
       y.error("Tabs are not allowed as whitespace.")
     of '#':
+      if y.idx > 0 and y.data[y.idx - 1] notin {' ', '\t', '\n', '\r'}:
+        y.error("A comment needs a space before '#'.")
       while y.hasChar and y.ch notin lineBreaks:
         inc y
     else:
@@ -236,11 +238,11 @@ proc isDocMarker*(y: YamlParseContext): bool =
   ## true if at a document start (`---`) or end (`...`) marker
   y.col == 0 and y.idx + 2 < y.data.len and
     y.data[y.idx .. y.idx + 2] in ["---", "..."] and
-    y.peek(3) in {' ', '\n', '\r', '\0'}
+    y.peek(3) in {' ', '\t', '\n', '\r', '\0'}
 
 proc isDash*(y: YamlParseContext): bool =
   ## true if at a block sequence entry indicator
-  y.hasChar and y.ch == '-' and y.peek(1) in {' ', '\n', '\r', '\0'}
+  y.hasChar and y.ch == '-' and y.peek(1) in {' ', '\t', '\n', '\r', '\0'}
 
 proc atValueEnd*(y: YamlParseContext): bool =
   ## to be called after eatSpaceAndComments,
@@ -259,7 +261,7 @@ proc atScalarEnd(y: YamlParseContext, start: int): bool =
   let c = y.ch
   if c in lineBreaks:
     return true
-  if c == ':' and (y.peek(1) in {' ', '\n', '\r', '\0'} or
+  if c == ':' and (y.peek(1) in {' ', '\t', '\n', '\r', '\0'} or
       (y.flow > 0 and y.peek(1) in flowIndicators)):
     return true
   if c == '#' and y.idx > start and y.data[y.idx - 1] == ' ':
@@ -289,8 +291,6 @@ proc parseSymbol*(y: var YamlParseContext): string =
 proc parsePlain(y: var YamlParseContext): string =
   ## parses a plain scalar which might span multiple lines
   result = y.parsePlainLine
-  if y.flow > 0:
-    return
   while true:
     # continuation lines must be more indented than the owner
     let save = y.idx
@@ -315,7 +315,9 @@ proc parsePlain(y: var YamlParseContext): string =
 proc foldLineBreak(y: var YamlParseContext, s: var string, keep: int) =
   ## folds line breaks inside a quoted scalar:
   ## a single break becomes a space, n breaks become n-1 newlines.
-  ## trailing whitespace (after position keep) is removed
+  ## trailing whitespace (after position keep) is removed.
+  ## In block style the next lines must be indented more than the owner (with spaces),
+  ## and can't be a document marker.
   var i = s.len
   while i > keep and s[i - 1] in {' ', '\t'}:
     dec i
@@ -324,7 +326,17 @@ proc foldLineBreak(y: var YamlParseContext, s: var string, keep: int) =
   while y.hasChar and y.ch in {' ', '\t', '\n', '\r'}:
     if y.ch == '\n' or (y.ch == '\r' and y.peek(1) != '\n'):
       inc breaks
-    inc y
+      inc y
+      if y.flow == 0:
+        if y.isDocMarker:
+          y.error("A document marker inside a quoted string.")
+        var spaces = 0
+        while y.peek(spaces) == ' ':
+          inc spaces
+        if spaces <= y.ind and y.peek(spaces) notin {'\n', '\r', '\0'}:
+          y.errorAt(y.idx + spaces, "Bad indentation of a quoted string: indent its lines more than its key or dash.")
+    else:
+      inc y
   if breaks == 1:
     s.add ' '
   else:
@@ -452,16 +464,22 @@ proc parseBlockScalar*(y: var YamlParseContext): string =
   var
     contentInd = if explicitInd > 0: max(y.ind, 0) + explicitInd else: -1
     lines: seq[string] = @[]
+    leadingSpaces = 0 # the most spaces on an empty line before the first content line
   while y.hasChar:
     let lineStart = y.idx
     let sp = y.eatSpace
     if not y.hasChar or y.ch in lineBreaks:
       # empty line
       lines.add(if contentInd >= 0 and sp > contentInd: spaces(sp - contentInd) else: "")
+      if contentInd < 0:
+        leadingSpaces = max(leadingSpaces, sp)
       y.eatLine
       continue
     if contentInd < 0:
       contentInd = sp
+      if leadingSpaces > sp and sp > y.ind:
+        y.errorAt(lineStart + sp, "A block scalar's first line can't be less indented than " &
+          "the empty lines before it.")
     if sp < contentInd or sp <= y.ind or (sp == 0 and y.isDocMarker):
       y.idx = lineStart
       break
@@ -481,20 +499,27 @@ proc parseBlockScalar*(y: var YamlParseContext): string =
   if literal:
     result = lines[0 .. last].join("\n")
   else:
-    for i in 0 .. last:
+    # folding: a line break between two plain lines is a space, empty lines between them are
+    # newlines; around a more indented ("spaced") line the line break is kept
+    var first = 0
+    while lines[first].len == 0:
+      result.add '\n'
+      inc first
+    result.add lines[first]
+    var prev = first
+    for i in first + 1 .. last:
       let l = lines[i]
-      if i == 0:
-        result.add l
-      elif l.len == 0:
-        result.add '\n'
-      elif l[0] in {' ', '\t'} or lines[i - 1].len > 0 and lines[i - 1][0] in {' ', '\t'}:
-        result.add '\n'
-        result.add l
-      elif lines[i - 1].len == 0:
-        result.add l
+      if l.len == 0:
+        continue
+      let empties = i - prev - 1
+      if l[0] in {' ', '\t'} or lines[prev][0] in {' ', '\t'}:
+        result.add '\n'.repeat(empties + 1)
+      elif empties > 0:
+        result.add '\n'.repeat(empties)
       else:
         result.add ' '
-        result.add l
+      result.add l
+      prev = i
   case chomp
   of '-': discard
   of '+': result.add '\n'.repeat(trailing + 1)
@@ -521,7 +546,7 @@ proc parseHook*(y: var YamlParseContext, v: var string) =
   of '&', '*', '!', '%', '@', '`':
     y.error("Invalid start of a plain string: '" & y.ch & "' (anchors, aliases, tags and directives are not supported).")
   of '-', '?', ':':
-    if y.peek(1) in {' ', '\n', '\r', '\0'}:
+    if y.peek(1) in {' ', '\t', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators:
       y.error("Expected a string, found '" & y.ch & "' indicator.")
     v = y.parsePlain
   else:
@@ -650,7 +675,7 @@ proc skipNull*(y: var YamlParseContext): bool =
         discard y.eatSpace
         # null might be a mapping key
         if not (y.hasChar and y.ch == ':' and
-            (y.peek(1) in {' ', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators)):
+            (y.peek(1) in {' ', '\t', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators)):
           return true
       y.idx = save
   false
@@ -683,21 +708,27 @@ proc parseKey*(y: var YamlParseContext): string =
   of '?':
     y.error("Complex mapping keys (?) are not supported.")
   of '[', '{', '|', '>', '&', '*', '!', '%', '@', '`':
+    if y.ch == '{' and y.peek(-1) == '{': # `{{`: the outer brace opened a flow mapping
+      y.errorAt(y.idx - 1, "'{{' starts a template placeholder, not YAML: fill the template first, or quote it.")
     y.error("Invalid mapping key starting with '" & y.ch & "'.")
   else:
     if y.isDash:
       y.error("Expected a mapping key, found a sequence entry.")
     quoted = false
     result = y.parsePlainLine
+  if quoted and '\n' in y.data[y.tok ..< y.idx]:
+    y.errorTok("A mapping key must be on one line.")
   discard y.eatSpace
   if not y.hasChar or y.ch != ':' or not quoted and
-      not (y.peek(1) in {' ', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators):
+      not (y.peek(1) in {' ', '\t', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators):
     y.errorTok("Expected ':' after mapping key '" & result & "'.")
   inc y
 
 proc isMappingStart*(y: var YamlParseContext): bool =
   ## to be called after eatSpaceAndComments,
   ## true if current position is the start of a key followed by `:`
+  if y.ch in {'&', '*', '!', '%', '@', '`'}:
+    return false # not a key: the value's parser says why
   let save = y.idx
   attempt:
     case y.ch
@@ -706,7 +737,7 @@ proc isMappingStart*(y: var YamlParseContext): bool =
     else: discard y.parsePlainLine
     discard y.eatSpace
     result = y.hasChar and y.ch == ':' and
-      (y.peek(1) in {' ', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators or
+      (y.peek(1) in {' ', '\t', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators or
         y.data[save] in {'"', '\''})
   do:
     result = false
@@ -747,22 +778,41 @@ template withOwner(y: var YamlParseContext, newInd: int, newOwner: YamlOwner, bo
   y.ind = savedInd
   y.owner = savedOwner
 
+proc notAKey(y: var YamlParseContext, start: int) =
+  ## after a flow collection: it can't be a mapping key (yammy's keys are scalars)
+  var j = y.idx
+  while j < y.data.len and y.data[j] == ' ':
+    inc j
+  if j < y.data.len and y.data[j] == ':' and (j + 1 == y.data.len or
+      y.data[j + 1] in {' ', '\t', '\n', '\r'} or y.flow > 0 and y.data[j + 1] in flowIndicators):
+    y.errorAt(start, "A flow collection can't be a mapping key: keys are scalars.")
+
+proc flowSpace(y: var YamlParseContext) =
+  ## skips space and comments inside a flow collection: its lines must be indented more
+  ## than the owner of the collection
+  discard y.eatSpaceAndComments
+  if y.hasChar and y.atLineStart and y.col <= y.ind:
+    y.error("Bad indentation in a flow collection: indent its lines more than its key or dash.")
+
 template parseFlowSeqImpl*(y: var YamlParseContext, body: untyped) =
   ## parses a flow sequence `[a, b, c]`, body is run for every entry
+  let start = y.idx
   inc y
   inc y.flow
   var n = 0
   while true:
-    discard y.eatSpaceAndComments
+    y.flowSpace
     if not y.hasChar:
       y.error("Unterminated flow sequence.")
     if y.ch == ']':
       inc y
       break
+    if y.ch == ',':
+      y.error("Expected a value before ','.")
     y.inPath("[" & $n & "]"):
       body
     inc n
-    discard y.eatSpaceAndComments
+    y.flowSpace
     if not y.hasChar:
       y.error("Unterminated flow sequence.")
     if y.ch == ',':
@@ -770,30 +820,36 @@ template parseFlowSeqImpl*(y: var YamlParseContext, body: untyped) =
     elif y.ch == ']':
       inc y
       break
+    elif y.ch == ':':
+      y.error("A mapping inside a flow sequence needs braces: [{a: 1}], not [a: 1].")
     else:
       y.error("Expected ',' or ']' in flow sequence.")
   dec y.flow
+  y.notAKey(start)
 
 template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
   ## parses a flow mapping `{a: 1, b: 2}`, body is run for every entry
   ## with `key` (string) defined
+  let start = y.idx
   inc y
   inc y.flow
   var
     seen: seq[string] = @[]
     seenAt: seq[int] = @[]
   while true:
-    discard y.eatSpaceAndComments
+    y.flowSpace
     if not y.hasChar:
       y.error("Unterminated flow mapping.")
     if y.ch == '}':
       inc y
       break
+    if y.ch == ',':
+      y.error("Expected a key before ','.")
     let key = y.parseKey
     y.checkKey(seen, seenAt, key)
     y.inPath(key):
       body
-    discard y.eatSpaceAndComments
+    y.flowSpace
     if not y.hasChar:
       y.error("Unterminated flow mapping.")
     if y.ch == ',':
@@ -804,6 +860,7 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
     else:
       y.error("Expected ',' or '}' in flow mapping.")
   dec y.flow
+  y.notAKey(start)
 
 template parseSeqImpl*(y: var YamlParseContext, body: untyped) =
   ## parses a (block or flow) sequence, body is run for every entry
@@ -853,6 +910,8 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
       y.error("Block mappings are not allowed inside flow collections.")
     if not y.atLineStart and y.owner == ownerKey:
       y.error("A block mapping cannot start on the same line as its key.")
+    if not y.atLineStart and y.owner == ownerTop:
+      y.error("A block mapping cannot start on the '---' line.")
     let c = y.col
     var
       seen: seq[string] = @[]
@@ -1373,6 +1432,14 @@ else:
         y.parseHook(s)
         v = resolvePlain(s)
 
+proc skipEndMarker(y: var YamlParseContext) =
+  ## skips a document end marker `...` and its line, which can only hold a comment
+  inc y.idx, 3
+  discard y.eatSpace
+  if y.hasChar and y.ch notin {'#', '\t', '\n', '\r'}:
+    y.error("Unexpected content after the document end marker '...'.")
+  discard y.eatSpaceAndComments
+
 proc fromYaml*[T](y: var YamlParseContext, x: typedesc[T]): T =
   ## parses a whole document from the context
   result = default(T)
@@ -1382,7 +1449,7 @@ proc fromYaml*[T](y: var YamlParseContext, x: typedesc[T]): T =
   y.parseHook(result)
   discard y.eatSpaceAndComments
   if y.hasChar and y.isDocMarker and y.data.continuesWith("...", y.idx):
-    y.idx = y.data.len
+    y.skipEndMarker
   if y.hasChar:
     if y.isDocMarker:
       y.error("A second document: use fromYamlDocs (or yamlDocs) to read several.")
@@ -1440,7 +1507,7 @@ proc nextDoc*[T](y: var YamlParseContext, v: var T): bool =
       return false
     if y.isDocMarker:
       if y.data.continuesWith("...", y.idx): # an end marker with no document before it
-        y.idx = afterLine(y.data, y.idx)
+        y.skipEndMarker
         continue
       inc y.idx, 3
       discard y.eatSpaceAndComments
@@ -1456,7 +1523,7 @@ proc nextDoc*[T](y: var YamlParseContext, v: var T): bool =
     y.parseHook(v)
     discard y.eatSpaceAndComments
     if y.hasChar and y.isDocMarker and y.data.continuesWith("...", y.idx):
-      y.idx = afterLine(y.data, y.idx) # after an end marker a document may start without `---`
+      y.skipEndMarker # after an end marker a document may start without `---`
     elif y.hasChar and not y.isDocMarker:
       y.error("Unexpected content after value.")
     return true

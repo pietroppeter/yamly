@@ -23,6 +23,21 @@ jobs:
     - if: runner.os == 'Linux' && matrix.nim == 'stable'
       run: nimble testjs -y
 
+  corpus:
+    # the official YAML test suite and ~490 real files (pinned in tests/corpus/fetch.sh): no wrong
+    # values (real files: compared with NimYAML), no invalid YAML accepted, no crashes, and
+    # every refusal a rule of the dialect
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: jiro4989/setup-nim-action@v2
+      with:
+        nim-version: stable
+        repo-token: ${{ secrets.GITHUB_TOKEN }}
+    - run: sh tests/corpus/fetch.sh
+    - run: nim r -d:release -p:src tests/corpus/yts.nim tests/corpus/yts tests/corpus/yts-src/src
+    - run: nim r -d:release -p:src -d:nimyaml -p:tests/corpus/nimyaml tests/corpus/real.nim tests/corpus/real
+
   nimony:
     # the part of the tests that runs on both compilers (tests/tboth.nim), on Nimony,
     # pinned: Nimony changes fast. Bump NIMONY_COMMIT on purpose.
@@ -35,7 +50,13 @@ jobs:
       with:
         nim-version: stable
         repo-token: ${{ secrets.GITHUB_TOKEN }}
+    - uses: actions/cache@v4   # building Nimony takes ~5 minutes: once per pinned commit
+      id: nimony-cache
+      with:
+        path: /tmp/nimony
+        key: nimony-${{ env.NIMONY_COMMIT }}
     - name: build Nimony
+      if: steps.nimony-cache.outputs.cache-hit != 'true'
       run: |
         git init -q /tmp/nimony
         git -C /tmp/nimony fetch -q --depth 1 https://github.com/nim-lang/nimony "$NIMONY_COMMIT"
