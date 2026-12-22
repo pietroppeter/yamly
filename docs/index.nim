@@ -14,6 +14,11 @@ nbLede: """
 A sweet typed yaml dialect without [hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell). **yammy** reads YAML straight into your Nim types, the way [jsony](https://github.com/treeform/jsony)
 reads JSON. Your types are the schema, and the YAML from hell is an error, not a surprise.
 No dependencies, Nim ≥ 1.6 for C, Nim 2 for JavaScript, and it also compiles with Nimony.
+
+**The dialect** is YAML with the parts you should not use taken out: no anchors, aliases or
+tags, no keys that are lists or span lines, no key written twice, and no guessing what a value
+is (`no` is not false, `010` is not 8): the field's type decides. What is left is plain YAML,
+so any YAML tool still reads a yammy file. [The full list](dialect.html).
 """
 
 nbTocHere
@@ -104,12 +109,12 @@ nbCards(@[
     "and what is left out on purpose (anchors, tags, `yes`)."),
   ("errors.html", "Errors & strict mode", "Line, column, path and a caret. Duplicate keys are " &
     "always an error; in strict mode, unknown keys too."),
+  ("types.html", "Types & hooks", "Every type yammy reads and writes, and the jsony-style hooks " &
+    "to change how."),
   ("frontmatter.html", "Front matter", "The YAML at the top of a Markdown file, into a type, " &
     "with the body apart."),
   ("documents.html", "Several documents", "A stream of documents separated by `---`, one " &
     "at a time, also of different kinds."),
-  ("types.html", "Types & hooks", "Every type yammy reads and writes, and the jsony-style hooks " &
-    "to change how."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &
     "from a type."),
   ("performance.html", "Performance", "Next to NimYAML, openparser, std/json and Python's " &
