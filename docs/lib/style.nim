@@ -59,6 +59,7 @@ td code,th code{font-size:12px}
 .tabella table{display:table;width:auto;min-width:100%}
 .tabella td,.tabella th{min-width:7rem}
 .tabella td:nth-child(n+2){min-width:9rem}
+.tabella:has(td.tb_right) td.tb_right,.tabella:has(td.tb_right) th.tb_right{min-width:4.5rem}
 /* code: small, scrolling inside its box, highlighted at build time (nimib-theme) */
 body pre{overflow-x:auto;background:var(--code-bg);border:2px solid var(--line);border-radius:12px;padding:.6rem .75rem;margin:.6rem 0}
 body pre > code{display:block;overflow-x:auto;font:13px/1.45 var(--mono);background:transparent;padding:0;white-space:pre;overflow-wrap:normal}

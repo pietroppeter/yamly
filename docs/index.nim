@@ -112,6 +112,8 @@ nbCards(@[
     "to change how."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &
     "from a type."),
+  ("performance.html", "Performance", "Next to NimYAML, openparser, std/json and Python's " &
+    "YAML libraries, on the same data; nothing quadratic."),
   ("nimony.html", "On Nimony", "The same code on Nim 3's compiler: what differs, and how yammy " &
     "deals with it."),
   ("inside.html", "How it works", "All of yammy, every line, explained in the order of the files."),

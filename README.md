@@ -81,6 +81,12 @@ nimble install https://github.com/pietroppeter/yammy
   (`"no"`, `"1.10"`, `"y"`) is quoted, so it reads back the same everywhere.
 - **Hooks, as in jsony**: `newHook` (defaults), `renameHook`, `postHook`, or a whole `parseHook`;
   `skipHook` and `dumpHook` for dumping.
+- **Checked against real YAML.** CI runs the official YAML test suite (402 cases) and 491 real
+  files: yammy refuses some valid YAML, always for a rule of the dialect, but never reads a value
+  wrong, never accepts invalid YAML, and never crashes.
+- **Not slow by accident.** Into types, about as fast as std/json reads the same data as JSON,
+  faster than NimYAML and openparser, and 30 to 1500 times faster than Python's YAML libraries;
+  linear in the size of the input ([Performance](https://pietroppeter.github.io/yamly/performance.html)).
 
 ## Compared
 

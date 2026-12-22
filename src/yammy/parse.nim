@@ -156,6 +156,25 @@ proc splitFrontMatter*(s: string, yaml, body: var string): bool =
     i = afterLine(s, i)
   false
 
+proc fieldMatches*(field, key: string): bool =
+  ## yaml key matches a nim field if equal or equal up to style (snake_case, kebab-case):
+  ## Nim's rule (the first character exact, then no case and no `_`), with `-` read as `_`.
+  ## Compares in place: it runs for every field and every key.
+  if field == key: return true
+  if field.len == 0 or key.len == 0: return false
+  if field[0] != (if key[0] == '-': '_' else: key[0]): return false
+  var
+    i = 1
+    j = 1
+  while true:
+    while i < field.len and field[i] == '_': inc i
+    while j < key.len and key[j] in {'_', '-'}: inc j
+    if i == field.len or j == key.len:
+      return i == field.len and j == key.len
+    if toLowerAscii(field[i]) != toLowerAscii(key[j]): return false
+    inc i
+    inc j
+
 when defined(nimony):
   {.push raises.} # from here on every proc may raise (the helpers above never do)
 
@@ -754,13 +773,31 @@ proc foundText*(y: YamlParseContext): string =
   while result.len > 0 and result[result.len - 1] == ' ':
     result.setLen(result.len - 1)
 
-proc checkKey(y: var YamlParseContext, seen: var Table[string, int], key: string) =
-  ## a key can appear only once in a mapping (to be called right after parseKey).
-  ## `seen` has the offset of every key of the mapping so far.
-  if key in seen:
-    y.errorTok("Duplicate key '" & key & "' (first at line " &
-      $issueAt(y.data, seen.getOrDefault(key), "").line & ").")
-  seen[key] = y.tok
+type SeenKeys = object
+  ## the keys of a mapping so far, with their offsets: a list while it is small (most mappings),
+  ## a table once it is big, so a mapping of many keys is not quadratic
+  keys: seq[string]
+  at: seq[int]
+  table: Table[string, int]
+
+proc checkKey(y: var YamlParseContext, seen: var SeenKeys, key: string) =
+  ## a key can appear only once in a mapping (to be called right after parseKey)
+  var first = -1
+  if seen.keys.len < 16:
+    for i in 0 ..< seen.keys.len:
+      if seen.keys[i] == key:
+        first = seen.at[i]
+    seen.keys.add key
+    seen.at.add y.tok
+    if seen.keys.len == 16 and first < 0:
+      for i in 0 ..< 16:
+        seen.table[seen.keys[i]] = seen.at[i]
+  elif key in seen.table:
+    first = seen.table.getOrDefault(key)
+  else:
+    seen.table[key] = y.tok
+  if first >= 0:
+    y.errorTok("Duplicate key '" & key & "' (first at line " & $issueAt(y.data, first, "").line & ").")
 
 const maxDepth* = 500
   ## how deep collections can nest: deeper is an error, not a stack overflow
@@ -838,7 +875,7 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
   let start = y.idx
   inc y
   inc y.flow
-  var seen = initTable[string, int]()
+  var seen = SeenKeys()
   while true:
     y.flowSpace
     if not y.hasChar:
@@ -916,7 +953,7 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
     if not y.atLineStart and y.owner == ownerTop:
       y.error("A block mapping cannot start on the '---' line.")
     let c = y.col
-    var seen = initTable[string, int]()
+    var seen = SeenKeys()
     while true:
       let key = y.parseKey
       y.checkKey(seen, key)
@@ -933,10 +970,6 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
       if y.col > c:
         y.error("Bad indentation of mapping key.")
       break
-
-proc fieldMatches*(field, key: string): bool =
-  ## yaml key matches a nim field if equal or equal up to style (snake_case, kebab-case)
-  field == key or nimIdentNormalize(field) == nimIdentNormalize(key.replace('-', '_'))
 
 proc editDistance(a, b: string): int =
   ## Levenshtein distance, for "did you mean"

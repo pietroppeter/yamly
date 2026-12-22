@@ -16,6 +16,7 @@ const
     ("documents", "Several documents"),
     ("types", "Types & hooks"),
     ("js", "In the browser"),
+    ("performance", "Performance"),
     ("nimony", "On Nimony"),
     ("inside", "How it works"),
     ("api", "API"),

@@ -2,11 +2,12 @@
 ## `sh docs/deps.sh`). Every page is a module (lib/site.nim lists them for the menu); importing them
 ## all makes one program, compiled once, and each page renders when its module is initialised.
 {.warning[UnusedImport]: off.}
-import index, dialect, errors, frontmatter, documents, types, js, nimony, inside, api
+import index, dialect, errors, frontmatter, documents, types, js, performance, nimony, inside, api
+import std/strutils
 import lib/site
 
 static: # a page in the menu but not imported here would never be built
   for (slug, title) in pages:
-    doAssert " " & slug in staticRead(currentSourcePath()), slug & ".nim is not imported"
+    doAssert (" " & slug) in staticRead(currentSourcePath()), slug & ".nim is not imported"
 
 echo "the site is in ", siteDir

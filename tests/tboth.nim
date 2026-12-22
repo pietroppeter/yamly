@@ -155,6 +155,8 @@ block:
   discard "host: a\nzzz: b".fromYaml(Db, err)
   check("lenient by default", err == "")
   fails(Db, "port: 1\npo_rt: 2", "Key 'po_rt' sets field 'port' again")
+  check("style", fieldMatches("userName", "user-name") and fieldMatches("userName", "user_name") and
+    fieldMatches("userName", "USERNAME") == false and fieldMatches("a", "a_") and not fieldMatches("ab", "a"))
   echo "strict"
 
 # front matter

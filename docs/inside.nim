@@ -87,6 +87,16 @@ so error positions are those of the whole file. These helpers never raise, which
 Nimony (next section).
 """
 
+nbSourceUpTo("src/yammy/parse.nim", "proc fieldMatches")
+
+nbText: """
+### Matching keys to fields
+
+A key matches a field if it is equal up to Nim's style rules, with `-` read as `_`: `max_size`,
+`maxSize` and `max-size` all fill `maxSize`. It compares in place, without making new strings,
+because it runs for every field and every key (and it never raises, so it sits before the push).
+"""
+
 nbSourceUpTo("src/yammy/parse.nim", "when defined(nimony):")
 
 nbText: """
@@ -106,7 +116,11 @@ nbText: """
 
 `eatSpaceAndComments` skips spaces, line breaks and comments and returns the column of what
 follows: it is called before every value. A tab is an error, since YAML doesn't allow tabs for
-indentation and quietly accepting them is how files break later.
+indentation and quietly accepting them is how files break later. A `#` glued to a value
+(`"x"#note`) is an error too: YAML wants a space before a comment.
+
+It returns how much it ate, not the column: finding the column means scanning back to the start of
+the line, and doing that for every entry of a long one-line flow collection was quadratic.
 
 `atValueEnd` is the heart of block style: after skipping space, is there a value here, or did the
 current one end? It ended at the end of the text, at a document marker, at `,` `]` `}` in flow
@@ -133,7 +147,10 @@ nbText: """
 Double quotes have escapes (all of YAML's, `\x`, `\u` and `\U` included) and fold line breaks
 like plain scalars, except that an escaped line break joins lines without a space. `keep` stops
 the folding from trimming spaces that came from an escape. Single quotes have one escape, `''`. An
-unterminated string is reported at its opening quote, where the mistake usually is.
+unterminated string is reported at its opening quote, where the mistake usually is. In block
+style, the lines of a quoted string must be indented more than its key or dash, and a `---` or
+`...` at the start of one of them is an error, not part of the string: the YAML test suite
+caught yammy accepting both.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "proc parseBlockScalar")
@@ -197,7 +214,9 @@ nbText: """
 
 `parseKey` reads a plain or quoted key and its `:`. Complex keys (`? `) and keys that would be
 collections are refused. `isMappingStart` looks ahead without consuming: it is how a value that
-starts with `name: ` is known to be a mapping. `foundText` quotes what was found, for messages
+starts with `name: ` is known to be a mapping. A quoted key must fit on one line, and `{{` gets
+its own message: it is a template placeholder (found in real Kubernetes and workflow files), not
+YAML. `foundText` quotes what was found, for messages
 like "Expected a sequence, found 'tiramisù'".
 """
 
@@ -206,9 +225,11 @@ nbSourceUpTo("src/yammy/parse.nim", "proc checkKey")
 nbText: """
 ### Duplicate keys, the path and the owner
 
-`checkKey` makes a second occurrence of a key an error, and says where the first one was.
-`inPath` and `withOwner` set state for the duration of a body and restore it after, so nested
-values see their own path and owner.
+`checkKey` makes a second occurrence of a key an error, and says where the first one was. It keeps
+the keys in a list while a mapping is small and in a hash table once it has more than 16, so a
+mapping of many keys is not quadratic. `inPath` and `withOwner` set state for the duration of a
+body and restore it after, so nested values see their own path and owner; `inPath` also stops
+collections nested more than `maxDepth` (500) levels, before the stack runs out.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "template parseFlowSeqImpl")
@@ -218,7 +239,9 @@ nbText: """
 
 `[a, b]` and `{a: 1, b: 2}`: a loop that runs the body for each entry and expects `,` or the
 closing bracket after it. Being templates, they have no idea what the entries become: the body
-decides. `key` is injected into the body of the mapping templates.
+decides. `key` is injected into the body of the mapping templates. `flowSpace` keeps the lines of
+a flow collection indented more than its owner; an empty entry (`[a, , b]`) is an error; `a: 1`
+inside `[...]` must be written `{a: 1}`; and `notAKey` refuses a flow collection used as a key.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "template parseSeqImpl")
@@ -240,15 +263,13 @@ The same, for keys: every key at column `c`, each value parsed with owner `c`. A
 value is an empty collection, so `tags:` with nothing after it is an empty `seq`.
 """
 
-nbSourceUpTo("src/yammy/parse.nim", "proc fieldMatches")
+nbSourceUpTo("src/yammy/parse.nim", "proc editDistance")
 
 nbText: """
-### Matching keys to fields
+### Did you mean
 
-A key matches a field if it is equal up to Nim's style rules, with `-` read as `_`: `max_size`,
-`maxSize` and `max-size` all fill `maxSize`. In strict mode, an unknown key looks for the closest
-field: a prefix match or a small edit distance gives "Did you mean", otherwise the error lists
-the fields.
+In strict mode, an unknown key looks for the closest field: a prefix match or a small edit
+distance gives "Did you mean", otherwise the error lists the fields.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "proc parseHook*[T](y: var YamlParseContext, v: var seq[T])")
@@ -333,7 +354,7 @@ nbText: """
 ### One document
 
 `fromYaml` skips an optional `---`, parses the value, and then wants the end of the text (an
-optional `...` aside). Anything else is an error, and a second `---` points to `fromYamlDocs`.
+optional `...` aside, with nothing but a comment after it on its line). Anything else is an error, and a second `---` points to `fromYamlDocs`.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "proc fromFrontMatter*[T](y: var")
