@@ -28,11 +28,11 @@ below is an error, with a line, a column and a message saying it is not supporte
 
 - Block style, one `key: value` per line, nested by indentation:
   ```yaml
-  server:
-    host: localhost
-    port: 8080
+  pasticceria:
+    name: Cova
+    city: Milano
   ```
-- Flow style: `{host: localhost, port: 8080}`. Flow collections can span lines and nest,
+- Flow style: `{name: Cova, city: Milano}`. Flow collections can span lines and nest,
   but cannot contain block collections.
 - Keys are plain or quoted strings on one line. Complex keys (`? key`) are not supported.
 - **A key can appear only once** in a mapping. A second one is always an error, also when it
@@ -50,11 +50,11 @@ below is an error, with a line, a column and a message saying it is not supporte
 - Block style, one `- value` per line. The dashes may sit at the same indentation as the parent
   key:
   ```yaml
-  tags:
-  - candy
-  - yaml
+  dolci:
+  - tiramisù
+  - cannoli
   ```
-- Flow style: `[candy, yaml]`.
+- Flow style: `[tiramisù, cannoli]`.
 - Sequences fill `seq`, `array` (entries left out keep their default, too many is an error),
   `set`, `HashSet`, `OrderedSet` and unnamed tuples.
 
@@ -74,7 +74,7 @@ The type decides how a scalar is read.
 - `JsonNode`: any value; plain scalars resolved with the YAML 1.2 core schema (`no` is a string, `0x10` an int)
 
 So, from [the yaml document from hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell):
-`NO` (Norway), `1.10`, `22:22` and `010` are what they look like when the field is a string.
+`NO` (Norway, or Novara), `1.10`, `22:22` and `010` are what they look like when the field is a string.
 
 ## Left out on purpose
 
@@ -95,9 +95,9 @@ An error points at the token that caused it, with a 1-based line and column (in 
 the path of the value and the line itself:
 
 ```text
-line 4, column 9, at db.port: Invalid integer: eighty
- 4 |   port: eighty
-   |         ^
+line 7, column 15, at cakes[0].slices: Invalid integer: otto
+ 7 |       slices: otto
+   |               ^
 ```
 
 `validate`, and the overloads of `fromYaml` and `fromFrontMatter` that take `err`, give the same

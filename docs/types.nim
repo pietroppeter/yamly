@@ -58,54 +58,56 @@ nbCode:
   import yammy, std/[options, tables]
 
   type
-    Color = enum red, green, blue
-    ShapeKind = enum circle, rect
-    Shape = object
-      case kind: ShapeKind
-      of circle: radius: float
-      of rect: width, height: float
-    Everything = object
-      text: string
+    Flavour = enum pistacchio, nocciola, stracciatella, limone
+    PortionKind = enum slice, scoop
+    Portion = object
+      case kind: PortionKind
+      of slice: grams: float
+      of scoop: scoops: int
+    Gelato = object
+      name: string
       initial: char
-      on: bool
+      artisanal: bool
       count: int
-      ratio: float
-      color: Color
-      maybe: Option[int]
-      shape: Shape
-      grid: array[3, int]
-      colors: set[Color]
-      scores: Table[string, int]
-      point: tuple[x, y: int]
+      sugar: float
+      flavour: Flavour
+      topping: Option[string]
+      portion: Portion
+      podium: array[3, Flavour]
+      flavours: set[Flavour]
+      sold: Table[string, int]
+      cone: tuple[size, price: int]
+      story: string
 
-  let e = """
-  text: |
-    two
-    lines
-  initial: y
-  on: true
+  let g = """
+  name: Gelateria del Ponte
+  initial: G
+  artisanal: true
   count: 0x10
-  ratio: .5
-  color: blue
-  maybe: ~
-  shape: {kind: circle, radius: 2}
-  grid: [1, 2]
-  colors: [red, blue]
-  scores: {ann: 3, bob: 5}
-  point: {x: 1, y: 2}
-  """.fromYaml(Everything)
-  echo e
+  sugar: .18
+  flavour: pistacchio
+  topping: ~
+  portion: {kind: scoop, scoops: 2}
+  podium: [pistacchio, nocciola]
+  flavours: [limone, stracciatella]
+  sold: {pistacchio: 42, limone: 17}
+  cone: {size: 2, price: 3}
+  story: |
+    Since 1952,
+    by the bridge.
+  """.fromYaml(Gelato)
+  echo g
 
 nbText: """
 ## Writing YAML
 
 `toYaml` writes block style, two spaces per level, and reads back to the same value. Any string
-another YAML parser could misread is quoted (`"no"`, `"1.10"`, `"y"`; here even the key `y`),
-and strings with line breaks become literal blocks:
+another YAML parser could misread is quoted (`"no"`, `"1.10"`, `"y"`, `"NO"`), and strings with
+line breaks become literal blocks:
 """
 
 nbCode:
-  echo e.toYaml
+  echo g.toYaml
 
 nbText: """
 ## Hooks
@@ -119,17 +121,17 @@ Called before parsing an object, to set defaults for keys the YAML leaves out:
 """
 
 nbCode:
-  type Server = object
-    host: string
-    port: int
-    workers: int
+  type Oven = object
+    name: string
+    temp: int
+    minutes: int
 
-  proc newHook(s: var Server) =
-    s.host = "localhost"
-    s.port = 8080
-    s.workers = 4
+  proc newHook(o: var Oven) =
+    o.name = "forno"
+    o.temp = 180
+    o.minutes = 45
 
-  echo "port: 9000".fromYaml(Server)
+  echo "temp: 160".fromYaml(Oven)
 
 nbText: """
 ### Other key names: `renameHook`
@@ -139,15 +141,15 @@ Called with each key before it is matched to a field. Keys already match up to s
 """
 
 nbCode:
-  type Person = object
+  type Dessert = object
     name: string
-    age: int
+    servings: int
 
-  proc renameHook(p: var Person, key: var string) =
-    if key == "nome": key = "name"   # Italian files too
-    if key == "eta": key = "age"
+  proc renameHook(d: var Dessert, key: var string) =
+    if key == "nome": key = "name"           # Italian files too
+    if key == "porzioni": key = "servings"
 
-  echo "nome: Pietro\neta: 42".fromYaml(Person)
+  echo "nome: Zuppa inglese\nporzioni: 8".fromYaml(Dessert)
 
 nbText: """
 ### After parsing: `postHook`
@@ -157,15 +159,15 @@ Called after an object is parsed: derive fields, or check what types can't say (
 """
 
 nbCode:
-  type Range = object
-    lo, hi: int
+  type Bake = object
+    minMinutes, maxMinutes: int
 
-  proc postHook(r: var Range) =
-    if r.lo > r.hi:
-      raise newException(ValueError, "lo must not be above hi")
+  proc postHook(b: var Bake) =
+    if b.minMinutes > b.maxMinutes:
+      raise newException(ValueError, "minMinutes must not be above maxMinutes")
 
-  echo "lo: 1\nhi: 5".fromYaml(Range)
-  echo validate("lo: 9\nhi: 5", Range).msg
+  echo "min_minutes: 40\nmax_minutes: 50".fromYaml(Bake)
+  echo validate("min_minutes: 50\nmax_minutes: 40", Bake).msg
 
 nbText: """
 ### Leaving fields out: `skipHook`
@@ -174,46 +176,48 @@ When writing, a field for which `skipHook(T, name)` is true is left out:
 """
 
 nbCode:
-  type Account = object
-    user: string
-    password: string
+  type Recipe = object
+    name: string
+    secret: string
 
-  proc skipHook(T: typedesc[Account], key: static string): bool =
-    key == "password"
+  proc skipHook(T: typedesc[Recipe], key: static string): bool =
+    key == "secret"
 
-  echo Account(user: "pietro", password: "secret").toYaml
+  echo Recipe(name: "Tiramisù", secret: "a drop of Marsala").toYaml
 
 nbText: """
 ### A type of your own: `parseHook` and `dumpHook`
 
 For full control, write both hooks for a type. A parse hook gets the context `y` (the
 YAML text and position) and fills `v`; it can reuse the hooks of other types, like this one
-that reads a version from a string:
+that reads a weight like `500g` or `1kg` from a string:
 """
 
 nbCode:
-  type Version = object
-    major, minor, patch: int
+  type Grams = distinct int
 
-  proc parseHook(y: var YamlParseContext, v: var Version) =
+  proc parseHook(y: var YamlParseContext, v: var Grams) =
     var s: string
     y.parseHook(s)                         # read it as a string first
-    let parts = s.split('.')
-    if parts.len != 3:
-      y.errorTok("Expected a version like 1.2.3, found: " & s)   # points at the value
-    v = Version(major: parseInt(parts[0]), minor: parseInt(parts[1]), patch: parseInt(parts[2]))
+    if s.endsWith("kg") and s[0 ..< ^2].allCharsInSet(Digits):
+      v = Grams(parseInt(s[0 ..< ^2]) * 1000)
+    elif s.endsWith("g") and s[0 ..< ^1].allCharsInSet(Digits) and s.len > 1:
+      v = Grams(parseInt(s[0 ..< ^1]))
+    else:
+      y.errorTok("Expected a weight like 500g or 1kg, found: " & s)   # points at the value
 
-  proc dumpHook(y: var YamlDumpContext, v: Version) =
-    y.dumpHook($v.major & "." & $v.minor & "." & $v.patch)
+  proc dumpHook(y: var YamlDumpContext, v: Grams) =
+    y.dumpHook($int(v) & "g")
 
-  type Release = object
-    name: string
-    version: Version
+  type Panettone = object
+    flour: Grams
+    butter: Grams
+    raisins: Grams
 
-  let r = "name: yammy\nversion: 0.1.0".fromYaml(Release)
-  echo r.version.minor
-  echo r.toYaml
-  echo validate("name: yammy\nversion: 0.1", Release)
+  let p = "flour: 1kg\nbutter: 300g\nraisins: 250g".fromYaml(Panettone)
+  echo int(p.flour)
+  echo p.toYaml
+  echo validate("flour: 1kg\nbutter: un etto", Panettone)
 
 nbText: """
 `errorTok` raises at the start of the value just read, `error` at the current position, and

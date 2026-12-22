@@ -30,25 +30,28 @@ nbCode:
   import yammy
 
   type
-    Db = object
-      host: string
-      port: int
-    Server = object
+    Oven = object
       name: string
-      db: Db
-      replicas: seq[Db]
+      temp: int
+    Cake = object
+      name: string
+      slices: int
+    Pasticceria = object
+      name: string
+      oven: Oven
+      cakes: seq[Cake]
 
   let src = """
-  name: candy
-  db:
-    host: db.local
-    port: 5432
-  replicas:
-    - host: r1.local
-      port: eighty
+  name: Pasticceria Cova
+  oven:
+    name: big
+    temp: 180
+  cakes:
+    - name: panettone
+      slices: otto
   """
   try:
-    discard src.fromYaml(Server)
+    discard src.fromYaml(Pasticceria)
   except YamlError as e:
     echo e.msg
 
@@ -61,16 +64,16 @@ give it to you without raising at all, which is what an editor, a form or a web 
 """
 
 nbCode:
-  let issue = validate(src, Server)
+  let issue = validate(src, Pasticceria)
   echo issue.line, ":", issue.column, " ", issue.path
   echo issue.msg
 
   var err = YamlIssue()
-  let s = src.fromYaml(Server, err)   # the default value, and err, on error
-  echo s.name == "", " ", err.msg.len > 0
+  let p = src.fromYaml(Pasticceria, err)   # the default value, and err, on error
+  echo p.name == "", " ", err.msg.len > 0
 
   var text = ""
-  discard "name: ok".fromYaml(Server, text)   # the issue as text, "" when valid
+  discard "name: Cova".fromYaml(Pasticceria, text)   # the issue as text, "" when valid
   echo text == ""
 
 nbText: """
@@ -86,12 +89,13 @@ that sets the same field is a duplicate too:
 """
 
 nbCode:
-  for doc in ["name: a\nname: b", "{name: a, name: b}", "db:\n  host: a\n  HOST: b", "db: {port: 1, po_rt: 2}"]:
-    echo validate(doc, Server).msg
+  for doc in ["name: Cova\nname: Marchesi", "{name: Cova, name: Marchesi}",
+      "oven:\n  temp: 180\n  TEMP: 200", "cakes: [{name: babà, name: sfogliatella}]"]:
+    echo validate(doc, Pasticceria).msg
 
 nbText: """
-(`HOST` is not `host`: like Nim identifiers, keys match fields except for the first letter's case.
-So `HOST` is an unknown key, skipped, and the third document is valid.)
+(`TEMP` is not `temp`: like Nim identifiers, keys match fields except for the first letter's case.
+So `TEMP` is an unknown key, skipped, and the third document is valid.)
 
 ## Strict mode
 
@@ -100,9 +104,9 @@ reads. With `strict = true` it is an error, and yammy suggests the field you pro
 """
 
 nbCode:
-  let typo = "name: candy\ndb:\n  hots: db.local\n"
-  echo typo.fromYaml(Server).db.host == ""          # lenient: the typo is skipped silently
-  echo validate(typo, Server, strict = true)        # strict: caught
+  let typo = "name: Cova\noven:\n  tmep: 180\n"
+  echo typo.fromYaml(Pasticceria).oven.temp == 0      # lenient: the typo is skipped silently
+  echo validate(typo, Pasticceria, strict = true)     # strict: caught
 
 nbText: """
 Use strict mode for files that belong to your program (its config), lenient mode for files that
@@ -111,27 +115,28 @@ other tools share (front matter that a static site generator also reads). Every 
 """
 
 nbPlayground(@[
-  Choice(value: "package", label: "Package (nimble-like)"),
-  Choice(value: "server", label: "Server config"),
+  Choice(value: "recipe", label: "Recipe"),
+  Choice(value: "shop", label: "Pasticceria"),
   Choice(value: "post", label: "Markdown post with front matter")], "typo", true,
-  "Strict mode on: fix `vresion`, or switch strict off and watch it pass.")
+  "Strict mode on: fix `difficutly`, or switch strict off and watch it pass.")
 
 nbText: """
 ## A gallery of messages
 
-Each line below is a small document, checked against `Server` (above) at build time; the message
+Each line below is a small document, checked against `Pasticceria` (above) at build time; the message
 is yammy's own, as it is today.
 """
 
 proc gallery(): Tabella =
   type Row = tuple[doc, msg: string]
   let docs = @[
-    "name: [a, b]", "name: &x candy", "name: !!str candy", "db: {port: 08x}",
-    "db:\n port: 1\n  host: a", "replicas:\n  - host: a\n   - host: b", "name: a\n---\nname: b",
-    "name: \"open", "db:\n\thost: a", "replicas: yes", "name: Nim: the good parts", "? name\n: a"]
+    "name: [Cova, Marchesi]", "name: &x Cova", "name: !!str Cova", "oven: {temp: 18O}",
+    "oven:\n temp: 180\n  name: big", "cakes:\n  - name: babà\n   - name: cassata",
+    "name: Cova\n---\nname: Marchesi", "name: \"Cova", "oven:\n\ttemp: 180", "cakes: yes",
+    "name: Cova: since 1817", "? name\n: Cova"]
   var rows: seq[Row]
   for d in docs:
-    let e = validate(d, Server)
+    let e = validate(d, Pasticceria)
     rows.add ("`" & d.replace("\n", "⏎").replace("\t", "⇥") & "`",
       (if e.msg.len == 0: "valid" else: $e.line & ":" & $e.column & " " & e.msg))
   tabella(rows):

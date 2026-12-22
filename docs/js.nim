@@ -32,13 +32,13 @@ To call it from JavaScript, export one proc per type you want to check:
 ```nim
 import yammy, std/json
 
-type Config = object
-  name: string
-  port: int
+type Order = object
+  flavour: string
+  scoops: int
 
-proc checkConfig(yaml: cstring, strict: bool): cstring {.exportc.} =
+proc checkOrder(yaml: cstring, strict: bool): cstring {.exportc.} =
   ## "" when valid, else the issue as JSON
-  let e = validate($yaml, Config, strict)
+  let e = validate($yaml, Order, strict)
   if e.msg.len == 0: "" else: cstring($ %*{"line": e.line, "column": e.column,
     "path": e.path, "message": e.msg})
 ```
@@ -47,7 +47,7 @@ proc checkConfig(yaml: cstring, strict: bool): cstring {.exportc.} =
 nim js -d:release -o:checker.js checker.nim
 ```
 
-and in the page, `checkConfig(textarea.value, true)` on every input event.
+and in the page, `checkOrder(textarea.value, true)` on every input event.
 
 ## A live checker
 
@@ -57,14 +57,14 @@ read, `$issue` to show what went wrong. The types it knows:
 """
 
 let src = readFile(docsDir / "playground.nim")
-let typesAt = src.find("type\n  Dependency")
+let typesAt = src.find("type\n  Difficulty")
 let typesEnd = src.find("\nproc check")
 nbText: "```nim\n" & src[typesAt ..< typesEnd].strip & "\n```"
 
 nbPlayground(@[
   Choice(value: "json", label: "JsonNode (any YAML in the dialect)"),
-  Choice(value: "package", label: "Package (nimble-like)"),
-  Choice(value: "server", label: "Server config"),
+  Choice(value: "recipe", label: "Recipe"),
+  Choice(value: "shop", label: "Pasticceria"),
   Choice(value: "post", label: "Markdown post with front matter")], "", false,
   "With `JsonNode` there is no type to go by, so plain values follow the YAML 1.2 core schema.")
 
@@ -72,14 +72,14 @@ nbText: """
 ## A form from a type
 
 The type is the schema, so it can also be the form. Below, the form is generated at compile time
-from the type `AppConfig` (with `fieldPairs`): an `enum` becomes a select, a `bool` a checkbox, an
+from the type `Gelateria` (with `fieldPairs`): an `enum` becomes a select, a `bool` a checkbox, an
 `int` a number field, an `Option` a field that may stay empty, a nested object a group, a
 `seq[string]` one line per entry. Edit either side: the form writes YAML with `toYaml`, and YAML
 typed on the right is parsed (strictly) and fills the form, or says what is wrong (try
-`mode: prod`).
+`season: monsoon`).
 """
 
-let feAt = src.find("type\n  Mode")
+let feAt = src.find("type\n  Season")
 let feEnd = src.find("\nfunc fid")
 nbText: "```nim\n" & src[feAt ..< feEnd].strip & "\n```"
 

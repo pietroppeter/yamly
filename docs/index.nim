@@ -34,27 +34,32 @@ nbCode:
   import yammy, std/options
 
   type
-    Dependency = object
+    Difficulty = enum easy, medium, hard
+    Ingredient = object
       name: string
-      version: Option[string]
-    Package = object
+      grams: Option[int]
+    Recipe = object
       name: string
-      version: string
-      tags: seq[string]
-      dependencies: seq[Dependency]
+      origin: string
+      rest: string
+      difficulty: Difficulty
+      ingredients: seq[Ingredient]
 
-  let p = """
-  name: yammy
-  version: 1.10        # a string field: "1.10", not 1.1
-  tags: [yaml, nim]
-  dependencies:
-    - name: nim
-      version: ">= 1.6.0"
-    - name: jsony
-  """.fromYaml(Package)
+  let tiramisu = """
+  name: Tiramisù
+  origin: TV          # Treviso: a string field gets a string
+  rest: 6:00          # "6:00", not 360 (YAML 1.1 reads it in base 60)
+  difficulty: easy
+  ingredients:
+    - name: mascarpone
+      grams: 500
+    - name: savoiardi
+      grams: 300
+    - name: cocoa     # to taste
+  """.fromYaml(Recipe)
 
-  echo p.version
-  echo p.dependencies[1].version.isNone
+  echo tiramisu.rest
+  echo tiramisu.ingredients[2].grams.isNone
 
 nbText: """
 And back, with `toYaml`. Strings that another YAML parser could read as something else are quoted,
@@ -62,7 +67,7 @@ so the file means the same thing everywhere:
 """
 
 nbCode:
-  echo p.toYaml
+  echo tiramisu.toYaml
 
 nbText: """
 When the YAML doesn't fit the type, the error says where, and why:
@@ -70,7 +75,7 @@ When the YAML doesn't fit the type, the error says where, and why:
 
 nbCode:
   try:
-    discard "name: yammy\nversion: 1\ntags: yes\n".fromYaml(Package)
+    discard "name: Cannoli\ndifficulty: very".fromYaml(Recipe)
   except YamlError as e:
     echo e.msg
 
@@ -78,13 +83,13 @@ nbText: """
 ## Try it
 
 yammy is plain Nim, so `nim js` compiles it to JavaScript as it is. This box is the real parser,
-running in your browser as you type. Pick the type the YAML must fit; *Server config* starts
+running in your browser as you type. Pick the type the YAML must fit; *Pasticceria* starts
 broken on purpose.
 """
 
 nbPlayground(@[
-  Choice(value: "server", label: "Server config"),
-  Choice(value: "package", label: "Package (nimble-like)"),
+  Choice(value: "shop", label: "Pasticceria"),
+  Choice(value: "recipe", label: "Recipe"),
   Choice(value: "post", label: "Markdown post with front matter"),
   Choice(value: "json", label: "JsonNode (any YAML in the dialect)")], "", false,
   "Valid YAML is shown back as `toYaml` writes it; an issue shows its line and a caret. " &
