@@ -3,7 +3,7 @@
 ## A page is `docs/<slug>.nim`; `nim r -d:release docs/build.nim` builds them all into docs/_site/.
 import std/[os, json, strutils]
 import nimib
-import style, toc, highlight
+import style, toc, highlight, review
 
 const
   repo* = "https://github.com/pietroppeter/yammy"
@@ -50,6 +50,8 @@ template initPage*(slug, pageTitle: string) =
   nb.doc.context["yammy_slug"] = %slug
   nb.backend.partials["header"] = navToHtml
   nb.backend.partials["footer"] = footToHtml
+  nb.review(page = "yammy-docs/" & slug, source = "docs/" & slug & ".nim")
+  # the ✎ Review button: select text, comment, export the notes to paste in chat
 
 const search = "<meta name=\"claude:search\" content=\"The documentation of yammy, a Nim " &
   "library that reads a small, typed dialect of YAML straight into Nim types. Candy-coloured pages " &

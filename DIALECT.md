@@ -80,7 +80,7 @@ The type decides how a scalar is read.
 - `JsonNode`: any value; plain scalars resolved with the YAML 1.2 core schema (`no` is a string, `0x10` an int)
 
 So, from [the yaml document from hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell):
-`NO` (Norway, or Novara), `1.10`, `22:22` and `010` are what they look like when the field is a string.
+`NO` (Norway), `1.10`, `22:22` and `010` are what they look like when the field is a string.
 
 ## Left out on purpose
 
@@ -120,4 +120,7 @@ error as data (`YamlIssue`: `msg`, `line`, `column`, `offset`, `path`, `snippet`
 
 `toYaml` writes block style, two spaces per level, and reads back to the same value. It quotes
 every string that another YAML parser (1.1 or 1.2) could read as something else (`"no"`,
-`"1.10"`, `"y"`, `"~"`, `"0x10"`), and writes strings with line breaks as literal block scalars.
+`"1.10"`, `"y"`, `"~"`, `"0x10"`), and writes strings with line breaks as literal block scalars. Quoting only those, rather than every
+string, keeps the output looking hand-written; the check errs on the safe side (anything starting
+with a digit is quoted). The rule in full, and why:
+[Types & hooks, When a string is quoted](https://pietroppeter.github.io/yammy/types.html#when-a-string-is-quoted).
