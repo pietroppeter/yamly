@@ -140,7 +140,7 @@ proc afterLine(s: string, i: int): int =
 proc splitFrontMatter*(s: string, yaml, body: var string): bool =
   ## splits `s` into its front matter (`yaml`, without the `---` lines) and `body`.
   ## Returns false (yaml = "", body = s) if `s` has no front matter or it is not closed.
-  ## Only looks for the closing line, does not parse: use `fromFrontMatter` for that.
+  ## Only looks for the closing line, does not parse: `splitFrontMatter(s, T)` parses it too.
   yaml = ""
   body = s
   let start = frontMatterStart(s)
@@ -1526,11 +1526,12 @@ proc fromFrontMatter*[T](s: string, x: typedesc[T], strict = false): T =
   var y = newYamlParseContext(s, strict)
   y.fromFrontMatter(T)
 
-proc fromFrontMatter*[T](s: string, x: typedesc[T], body: var string, strict = false): T =
-  ## like `fromFrontMatter(s, T)`, and `body` gets what follows the front matter
+proc splitFrontMatter*[T](s: string, x: typedesc[T], strict = false): tuple[meta: T, body: string] =
+  ## parses the front matter of `s` into a `T` and returns it with the body, what follows it:
+  ## `let (post, body) = md.splitFrontMatter(Post)`. No front matter: the default value and all of `s`.
   var y = newYamlParseContext(s, strict)
-  result = y.fromFrontMatter(T)
-  body = s[y.idx ..< s.len]
+  let meta = y.fromFrontMatter(T)
+  result = (meta: meta, body: s[y.idx ..< s.len])
 
 proc nextDoc*[T](y: var YamlParseContext, v: var T): bool =
   ## parses the next document of a stream (several documents separated by `---`) into `v`.
@@ -1618,24 +1619,22 @@ proc fromYaml*[T](s: string, x: typedesc[T], err: var string, strict = false): T
   result = fromYaml(s, T, issue, strict)
   err = $issue
 
-proc fromFrontMatter*[T](s: string, x: typedesc[T], body: var string, err: var YamlIssue,
-    strict = false): T =
-  ## Like `fromFrontMatter(s, T, body)`, but never raises: on error `err` gets the issue
-  ## (`body` is then "").
+proc splitFrontMatter*[T](s: string, x: typedesc[T], err: var YamlIssue,
+    strict = false): tuple[meta: T, body: string] =
+  ## Like `splitFrontMatter(s, T)`, but never raises: on error `err` gets the issue, and the
+  ## result is the default value and an empty body.
   var y = newYamlParseContext(s, strict)
-  result = default(T)
+  result = (meta: default(T), body: "")
   y.catching(err):
-    result = y.fromFrontMatter(T)
+    result.meta = y.fromFrontMatter(T)
   if err.msg.len > 0:
-    result = default(T)
-    body = ""
+    result.meta = default(T)
   else:
-    body = s[y.idx ..< s.len]
+    result.body = s[y.idx ..< s.len]
 
 proc fromFrontMatter*[T](s: string, x: typedesc[T], err: var YamlIssue, strict = false): T =
   ## Like `fromFrontMatter(s, T)`, but never raises: on error `err` gets the issue.
-  var body = ""
-  result = fromFrontMatter(s, T, body, err, strict)
+  splitFrontMatter(s, T, err, strict).meta
 
 proc fromYamlDocs*[T](s: string, x: typedesc[T], err: var YamlIssue, strict = false): seq[T] =
   ## Like `fromYamlDocs(s, T)`, but never raises: on error `err` gets the issue and the

@@ -74,9 +74,9 @@ nimble install https://github.com/pietroppeter/yammy
   `validate(s, T)` returns a `YamlIssue` (`msg`, `line`, `column`, `offset`, `path`, `snippet`).
 - **Several documents.** `fromYamlDocs(s, T)` (or the iterator `yamlDocs`) reads a stream of
   documents separated by `---`, each into a `T`.
-- **Front matter.** `fromFrontMatter(markdown, T, body)` reads the yaml between the first two `---`
-  lines into `T` and gives you the rest; errors report lines of the whole file.
-  `splitFrontMatter` only splits.
+- **Front matter.** `let (post, body) = markdown.splitFrontMatter(T)` reads the yaml between the
+  first two `---` lines into `T` and gives you the rest; errors report lines of the whole file.
+  `fromFrontMatter(markdown, T)` gives only the metadata.
 - **Dumping** with `toYaml`: block style, and every string that another YAML parser could misread
   (`"no"`, `"1.10"`, `"y"`) is quoted, so it reads back the same everywhere.
 - **Hooks, as in jsony**: `newHook` (defaults), `renameHook`, `postHook`, or a whole `parseHook`;

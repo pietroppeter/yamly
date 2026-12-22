@@ -168,11 +168,12 @@ block:
   var
     body = ""
     e = YamlIssue()
-  let p = md.fromFrontMatter(Page, body, e)
+  let (p, b) = md.splitFrontMatter(Page, e)
   check("front matter", e.msg == "" and p.title == "Candy" and p.tags == @["a", "b"])
-  check("body", body == "# Candy\n\ntext\n")
-  check("no front matter", "# just text".fromFrontMatter(Page, body, e).title == "" and
-    e.msg == "" and body == "# just text")
+  check("body", b == "# Candy\n\ntext\n")
+  let doc = "# just text".splitFrontMatter(Page, e)
+  check("no front matter", doc.meta.title == "" and e.msg == "" and doc.body == "# just text")
+  check("meta only", md.fromFrontMatter(Page, e).title == "Candy")
   var yaml = ""
   check("split", splitFrontMatter(md, yaml, body) and yaml == "title: Candy\ntags: [a, b]\n")
   check("split none", not splitFrontMatter("# x", yaml, body) and body == "# x")
