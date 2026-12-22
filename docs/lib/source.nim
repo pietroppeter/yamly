@@ -21,6 +21,13 @@ proc sourceLines(file: string): seq[string] =
     cache[file] = readFile(repoDir / file).strip(leading = false).splitLines
   cache[file]
 
+func lang(file: string): string =
+  ## the highlighting of a file: Nim, YAML, or none (shell, Markdown)
+  case file.splitFile.ext
+  of ".nim", ".nims", ".nimble": "nim"
+  of ".yml", ".yaml": "yaml"
+  else: "text"
+
 proc sourceHtml(file: string, first, last: int): string =
   ## lines first..last (0-based) of `file` as a highlighted code block with its caption
   let lines = sourceLines(file)
@@ -28,7 +35,7 @@ proc sourceHtml(file: string, first, last: int): string =
   let where = if first == last: "line " & $(first + 1) else: "lines " & $(first + 1) & "–" & $(last + 1)
   "<figure class=\"src\"><figcaption><a href=\"" & blobUrl & file & "#L" & $(first + 1) & "-L" &
     $(last + 1) & "\">" & file.extractFilename & "</a> · " & where &
-    "</figcaption><pre><code class=\"language-nim\">" & esc(code) & "</code></pre></figure>"
+    "</figcaption><pre><code class=\"language-" & lang(file) & "\">" & esc(code) & "</code></pre></figure>"
 
 proc trimmed(lines: seq[string], first, last: int): int =
   ## `last`, without the blank lines before it

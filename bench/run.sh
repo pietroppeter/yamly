@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs the benchmarks and writes bench/results.json (committed; the Performance page reads it).
+# Runs the benchmarks and writes bench/results.json (committed; the Performance page reads it),
+# and the comparison, bench/compare.json (the Compared page reads it).
 # Needs Python 3 with PyYAML (with libyaml), ruamel.yaml and strictyaml. Fetches the Nim
 # libraries, pinned, into tests/corpus (NimYAML, via fetch.sh) and bench/deps (openparser).
 set -e
@@ -17,6 +18,9 @@ get bench/deps/nimsimd guzba/nimsimd dd27017fbfd1c6c00d37776a8f5d322bf6c5a83b
 nim r --hints:off bench/data.nim 2000
 nim c -d:release -d:danger --hints:off -p:src -p:tests/corpus/nimyaml -d:openparser \
   -p:bench/deps/openparser/src -p:bench/deps/nimsimd/src -o:bench/deps/bench bench/bench.nim
+nim c -d:release --hints:off -p:src -p:tests/corpus/nimyaml -p:bench/deps/openparser/src \
+  -p:bench/deps/nimsimd/src -o:bench/deps/compare bench/compare.nim
+bench/deps/compare > bench/compare.json
 {
   bench/deps/bench tests/corpus/real/languages.yml
   python3 bench/bench.py tests/corpus/real/languages.yml
