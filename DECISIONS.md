@@ -1,0 +1,43 @@
+# Decisions
+
+Why yammy is the way it is, one short entry each, newest last. An entry is *proposed* until Pietro
+accepts it; a change of mind is a new entry that says which one it replaces. Add an entry in the
+pull request that makes the change.
+
+### 1. The name is yammy · proposed (2026-12-21)
+yamly becomes yammy: package, modules (`yammy`, `yammy/parse`, `yammy/dump`) and repository.
+*Why:* issue #1, *yaml without hell* deserves its own name; not yet on Nimble, so nobody installs it by name.
+
+### 2. A dialect, not all of YAML · proposed (2026-12-21)
+The dialect of [DIALECT.md](DIALECT.md), typed by your Nim type. Anchors, aliases, tags, directives,
+complex keys, multiple documents and tabs are errors; booleans are only `true` and `false`.
+*Why:* that is the part people write by hand, without the YAML-from-hell surprises; NimYAML covers the rest.
+
+### 3. Duplicate keys are always an error · proposed (2026-12-21)
+Also keys in different styles that set the same field, and table keys equal once parsed (`1`, `01`).
+*Why:* "last wins" hides mistakes; YAML itself says keys are unique.
+
+### 4. Unknown keys: skipped, or an error with `strict = true` · proposed (2026-12-21)
+Lenient by default, as jsony; strict mode suggests the closest field. Per call, not per type.
+*Why:* shared files (front matter) carry keys other tools read; your own config wants typos caught.
+
+### 5. Errors are data · proposed (2026-12-21)
+`YamlIssue` (`msg`, 1-based `line` and `column` at the token, `offset`, `path`, `snippet`), carried by
+`YamlError` and returned by `validate` and the `err` overloads, which never raise. Text form:
+`line 4, column 9, at db.port: Invalid integer: eighty`, then the line and a caret.
+*Why:* editors, web pages and Nimony need fields, not a message to parse.
+
+### 6. No front matter is not an error · proposed (2026-12-21)
+Front matter is a first line `---` up to the next `---` or `...`, parsed in place (positions are the
+file's). Without it, `fromFrontMatter` gives the default value and the whole file as body.
+*Why:* plain Markdown files need no special case; `splitFrontMatter` tells you if it was there.
+
+### 7. Nimony from the same code · proposed (2026-12-21)
+One compatibility module (`yammy/nimony.nim`) under `when defined(nimony)`; Nim-only features gated;
+`tests/tboth.nim` on a pinned Nimony in CI.
+*Why:* small enough for one codebase; what is missing belongs in Nimony itself, not in a fork.
+
+### 8. Docs are nimib pages built by CI · proposed (2026-12-22)
+`docs/*.nim` in candy style, built into `docs/_site/` and deployed to GitHub Pages from master; no
+committed HTML; the API page from `nim jsondoc`; docs dependencies pinned in `docs/deps.sh`.
+*Why:* examples that run can't go stale (tabelline's setup, smaller).

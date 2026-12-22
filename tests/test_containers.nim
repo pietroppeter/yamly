@@ -1,4 +1,4 @@
-import yamly, std / [unittest, options, tables, sets, json, strutils]
+import yammy, std / [unittest, options, tables, sets, json, strutils]
 
 type
   Color = enum
@@ -198,7 +198,7 @@ suite "parse JsonNode":
 
   test "containers":
     let s = """
-name: yamly
+name: yammy
 version: 0.1.0
 tags: [yaml, nim]
 deps:
@@ -210,7 +210,7 @@ nested:
   a:
     b: 1
 """
-    check s.fromYaml(JsonNode) == %*{"name": "yamly", "version": "0.1.0",
+    check s.fromYaml(JsonNode) == %*{"name": "yammy", "version": "0.1.0",
       "tags": ["yaml", "nim"], "deps": [{"name": "std", "optional": false},
       {"name": "unittest"}], "empty": nil, "nested": {"a": {"b": 1}}}
 

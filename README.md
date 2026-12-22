@@ -1,29 +1,17 @@
-# yamly
+# yammy 🍬
 
-⚠️ *work in progress*
+*sweet typed yaml dialect without hell*, for Nim.
 
-A type-safe and loose parser for a reasonable yaml dialect (i.e. not the full yaml specs, but what you usually find around).
-Parses yaml code directly to Nim types as in [jsony](https://github.com/treeform/jsony).
-Indeed the implementation is a port of jsony to yaml.
+Your types are the schema, and the YAML from hell is an error, not a surprise.
+yammy parses a small, friendly dialect of YAML straight into Nim types, the way
+[jsony](https://github.com/treeform/jsony) does for JSON (it started as a port of jsony).
+No dependencies, about 1.5k lines, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it also compiles with
+[Nimony](#nimony).
 
-Somewhat inspired by (Python library) [strictyaml](https://github.com/crdoconnor/strictyaml) for the idea that you should better give up on full Yaml specs and
-and target a reasonable dialect (but I plan to support flow style)..
-For a complete yaml 1.2 parser, use [NimYAML](https://github.com/flyx/NimYAML). 
-For another take of a restricted yaml parser, check out [nyml](https://github.com/openpeep/nyml).
-Ah, there is also [yanyl](https://github.com/tanelso2/yanyl).
-
-Features of Yaml that are **not** in scope of implementation:
-- directives (stuff with %)
-- anchors (&) and refs (*) and `<<`
-- tagging with ! or !!
-- complex mapping keys (which use ?)
-- yaml set type (e.g. a list that uses `?` instead of `-`, or other formats). Note that a list can be parsed as set if the type is specified to be a nim bit set or hash set.
-- cannot use tab for whitespace anywhere (in yaml you cannot use tab for indentation but you can use it for generic whitespace)
-
-## usage
+📚 Docs, with a live checker: **https://pietroppeter.github.io/yammy/**
 
 ```nim
-import yamly, std / options
+import yammy, std / options
 
 type
   Dependency = object
@@ -35,107 +23,95 @@ type
     tags: seq[string]
     dependencies: seq[Dependency]
 
-let s = """
-name: yamly
-version: 0.1.0 # a string field gets a string
+let p = """
+name: yammy
+version: 1.10       # a string field gets a string: "1.10", not 1.1
 tags: [yaml, nim]
 dependencies:
   - name: nim
     version: ">= 1.6.0"
   - name: jsony
-"""
-let p = s.fromYaml(Package)
+""".fromYaml(Package)
+
+assert p.version == "1.10"
 assert p.dependencies[1].version.isNone
 echo p.toYaml
 ```
 
-Supported types: integers (decimal, `0x` hex, `0o` octal, `0b` binary), floats (also `.inf`, `-.inf`, `.nan`),
-bool, enum, char, string, Option, distinct, ref, object (also object variants), tuple (named as mapping, unnamed as sequence),
-array, seq, set, HashSet, OrderedSet, Table, OrderedTable (also their ref versions) and JsonNode.
+## Install
 
-Hooks (as in jsony):
-- parsing: `newHook(v: var T)` (defaults), `renameHook(v: var T, key: var string)`, `postHook(v: var T)`, or a full `parseHook(y: var YamlParseContext, v: var T)`
-- dumping: `skipHook(T: typedesc, key: static string): bool` to skip a field, or a full `dumpHook(y: var YamlDumpContext, v: T)`
+```sh
+nimble install https://github.com/pietroppeter/yammy
+```
 
-## the dialect (yaml without hell)
+## What you get
 
-Parsing is directed by the Nim type, so there is no implicit typing:
-if a field is a string you get a string, also for `no`, `1.10` or `22:22` (see [the yaml document from hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell)).
+- **Typed parsing.** The field's type decides what a value is: `NO` is a string for a string field,
+  `yes` is an error for a bool. Integers, floats, bool, enum, char, string, `Option`, `distinct`, `ref`,
+  objects (also variants), tuples, `array`, `seq`, `set`, `HashSet`, `OrderedSet`, `Table`,
+  `OrderedTable` and `JsonNode`.
+- **The dialect, written down** in [DIALECT.md](DIALECT.md): block and flow style, every string style,
+  comments. No anchors, aliases, tags or multiple documents: that is a feature.
+- **Strictness that can't be argued with.** A key twice in a mapping is always an error.
+  With `strict = true`, an unknown key is an error too, with a suggestion:
+  ```nim
+  "nmae: candy".fromYaml(Package, strict = true)
+  # line 1, column 1, at nmae: Unknown key 'nmae'. Did you mean 'name'?
+  ```
+- **Errors that point at the problem**: 1-based line and column at the token, the path of the value,
+  and the line with a caret.
+  ```
+  line 4, column 9, at db.port: Invalid integer: eighty
+   4 |   port: eighty
+     |         ^
+  ```
+  Also as data, never raising, for editors and web pages:
+  `validate(s, T)` returns a `YamlIssue` (`msg`, `line`, `column`, `offset`, `path`, `snippet`).
+- **Front matter.** `fromFrontMatter(markdown, T, body)` reads the yaml between the first two `---`
+  lines into `T` and gives you the rest; errors report lines of the whole file.
+  `splitFrontMatter` only splits.
+- **Dumping** with `toYaml`: block style, and every string that another YAML parser could misread
+  (`"no"`, `"1.10"`, `"y"`) is quoted, so it reads back the same everywhere.
+- **Hooks, as in jsony**: `newHook` (defaults), `renameHook`, `postHook`, or a whole `parseHook`;
+  `skipHook` and `dumpHook` for dumping.
 
-- strings: plain (also on multiple lines), single quoted, double quoted (with escapes), literal (`|`) and folded (`>`) block scalars with chomping (`-`, `+`) and indentation indicators
-- booleans: only `true` and `false` (also `True`, `TRUE`, `False`, `FALSE`). `yes`, `no`, `on`, `off` are errors
-- null (for Option and ref): `null`, `Null`, `NULL`, `~` or an empty value
-- mappings: block and flow style (`{a: 1}`), keys are plain or quoted strings; keys match fields up to style (`user_name` and `user-name` match `userName`), unknown keys are ignored, missing keys keep their default value
-- sequences: block (also at the same indentation of the parent key) and flow style (`[1, 2]`)
-- an object variant needs its discriminator before the fields of its branches
-- JsonNode resolves plain scalars with the yaml 1.2 core schema (`no` is a string, `0x10` an int)
-- an optional `---` at the start and `...` at the end of the document, multiple documents are not supported
-- the dumper quotes every string another yaml parser (1.1 or 1.2) could read as something else (`"no"`, `"1.10"`, `"y"`) and dumps multi line strings as literal block scalars
+## Compared
+
+| | yammy | [NimYAML](https://github.com/flyx/NimYAML) | [openparser/yaml](https://github.com/openpeeps/openparser) | [strictyaml](https://github.com/crdoconnor/strictyaml) (Python) |
+|---|---|---|---|---|
+| YAML | a dialect | all of 1.2 | 1.2 (1.1 bools optional) | a dialect |
+| anchors, tags | error | yes | yes | error |
+| typed by | your Nim types | your Nim types | your Nim types | a schema object |
+| `yes` into a bool | error | error | `true` | error |
+| duplicate keys | error | error | last wins | error |
+| unknown keys | skipped, or error (strict) | error | skipped | error |
+| front matter | yes | no | yes | no |
+| dependencies | none | none | several | |
+| Nim | ≥ 1.6 (JS: ≥ 2), Nimony | ≥ 2.0 | ≥ 2.2.10 | |
+
+The whole landscape of YAML in Nim (December 2026) is in
+[this explainer](https://pietroppeter.github.io/claude-artifacts/yamly/).
 
 ## Nimony
 
-yamly also compiles with [Nimony](https://github.com/nim-lang/nimony) (the compiler that becomes Nim 3),
-from the same code: `parse.nim` and `dump.nim` import one compatibility module,
-`src/yamly/nimony.nim`, under `when defined(nimony)` (proof of concept, tested at Nimony `ba5b376`).
+yammy also compiles with [Nimony](https://github.com/nim-lang/nimony) (the compiler that becomes
+Nim 3), from the same code: `parse.nim` and `dump.nim` import one compatibility module,
+`src/yammy/nimony.nim`, under `when defined(nimony)`. CI runs `tests/tboth.nim` on a pinned Nimony.
+
+- On Nimony: integers, floats, bool, enum, char, string, `Option`, `ref`, objects, `seq`, `array`, `set`,
+  flow style, strict mode, front matter, errors as data, and `toYaml` for all of them.
+- Not yet: `JsonNode`, tables and hash sets, tuples, object variants, `distinct`, hooks.
+- Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare `ValueError`
+  there. Use `validate`, or the overloads with `err`, to get the issue.
+
+## Development
 
 ```sh
-nimony c -r -p:src tests/tboth.nim   # the tests that run on both compilers
+nimble test     # C backend
+nimble testjs   # JavaScript backend (node)
+nimony c -r -p:src tests/tboth.nim   # Nimony
 ```
 
-- Supported on Nimony: integers, floats, bool, enum, char, string (all styles), Option, ref,
-  objects, seq, array, set, flow style, unknown keys skipped, and `toYaml` for all of them.
-- Not yet on Nimony: JsonNode, tables and hash sets, tuples, object variants, distinct, hooks
-  (`newHook`, `renameHook`, `postHook`, `skipHook`). Each needs something Nimony's standard library
-  doesn't have yet (see the notes at the top of `nimony.nim`).
-- Errors: Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare
-  `ValueError` there. `fromYaml(s, T, err)` never raises and gives the message in `err`, on both compilers.
+The docs are nimib pages in [`docs/`](docs/), built and deployed by CI.
 
-## todo
-
-- [x] refactor to use YamlParseContext and YamlDumpContext?
-- [x] refactor split in parse and dump separate submodules
-- [x] symbols
-  - [x] numbers
-    - [x] dump
-    - [x] parse
-    - [x] octal and hex
-  - [x] bool
-  - [x] enum
-- [x] containers
-  - [x] object
-    - [x] dump
-      - [x] dump key that needs to be quoted (e.g. starts with ", contains invalid characters, ...)
-    - [x] parse
-    - [x] flow-style
-    - [x] object variants
-  - [x] sequence
-    - [x] dump
-    - [x] parse
-    - [x] flow-style
-  - [x] tuple
-  - [x] array
-    - [x] dump
-  - [x] sets
-  - [x] tables
-- [x] string (non quoted, quoted and multiline)
-- [x] null
-- [x] "json"
-- [x] distinct
-- [x] document separator (single document only)
-- [ ] api for multiple documents?
-- [ ] strict mode (error on unknown keys)
-- [ ] dump with flow style (e.g. for short sequences)?
-
-## dev notes
-
-- (!=yaml) disallowing tab in spaces
-- (!=jsony) parseHook requires an indentation field
-- (!=jsony) not implementing fast dumping and parsing of numbers
-- (!=jsony) using unittest (I like the check output in case of failing test)
-- (!=jsony) refactor api using YamlParseContext/YamlDumpcontext instead of exposing s, idx, ind in signatures
-- (!=jsony) refactor: parse and dump are two separate modules
-
-interesting features not (yet) present in jsony:
-- strict mode
-- easy way to skip fields when dumping
-- automatic camel to snake when dumping?
+yammy was called yamly until December 2026 ([issue #1](https://github.com/pietroppeter/yammy/issues/1)).

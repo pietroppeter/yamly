@@ -1,5 +1,5 @@
 
-import yamly, std / unittest
+import yammy, std / unittest
 
 suite "parse symbols":
   test "numbers":

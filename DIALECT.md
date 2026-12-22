@@ -1,0 +1,110 @@
+# The yammy dialect
+
+*sweet typed yaml dialect without hell*, version 0.1
+
+yammy reads a small part of YAML, the part people write by hand in config files and front matter.
+It reads it **into a Nim type**. The type says what each value is, so `no` is a string when the
+field is a string, and an error when the field is a bool. Nothing is guessed.
+
+Every yammy document is meant to be valid YAML 1.2. The reverse is not true: whatever is left out
+below is an error, with a line, a column and a message saying it is not supported.
+
+## Documents
+
+- One document per input. An optional `---` may start it and an optional `...` may end it.
+  A second `---` is an error (`Multiple documents are not supported.`).
+- An empty document, or `null`, gives the default value of the type.
+- **Front matter**: a Markdown (or any text) file can start with a yaml document between a first
+  line `---` and the next line `---` (or `...`). `fromFrontMatter` reads only that part, and
+  reports lines and columns of the whole file. A UTF-8 BOM before the first `---` is skipped.
+
+## Whitespace and comments
+
+- Indentation is spaces only. A tab anywhere outside a quoted string is an error.
+- `#` starts a comment, at the start of a line or after a space.
+- Line endings can be `\n` or `\r\n`.
+
+## Mappings
+
+- Block style, one `key: value` per line, nested by indentation:
+  ```yaml
+  server:
+    host: localhost
+    port: 8080
+  ```
+- Flow style: `{host: localhost, port: 8080}`. Flow collections can span lines and nest,
+  but cannot contain block collections.
+- Keys are plain or quoted strings on one line. Complex keys (`? key`) are not supported.
+- **A key can appear only once** in a mapping. A second one is always an error, also when it
+  differs only by style (`user_name` and `user-name` both set the field `userName`).
+- Into an object: a key matches a field when it is equal to its name, or equal up to style
+  (`user_name`, `user-name` and `userName` all match `userName`).
+  - A missing key keeps the field's default value.
+  - An unknown key is skipped. In **strict mode** it is an error, and the message suggests
+    the closest field (`Unknown key 'nmae'. Did you mean 'name'?`).
+- Into a `Table`: keys are parsed with the table's key type, so `Table[int, string]` needs
+  integer keys.
+
+## Sequences
+
+- Block style, one `- value` per line. The dashes may sit at the same indentation as the parent
+  key:
+  ```yaml
+  tags:
+  - candy
+  - yaml
+  ```
+- Flow style: `[candy, yaml]`.
+- Sequences fill `seq`, `array` (entries left out keep their default, too many is an error),
+  `set`, `HashSet`, `OrderedSet` and unnamed tuples.
+
+## Scalars
+
+The type decides how a scalar is read.
+
+- `string`: plain (also on several lines, folded into one), `'single quoted'` (`''` is a quote), `"double quoted"` (with `\n`, `\t`, `\uXXXX` and the other YAML escapes), literal `|` and folded `>` block scalars with chomping (`-`, `+`) and indentation indicators. An empty value is `""`.
+- `char`: a string of exactly one character
+- `bool`: `true`, `True`, `TRUE`, `false`, `False`, `FALSE`. Not `yes`, `no`, `on`, `off`, `y`, `n`.
+- integers: decimal, `0x` hex, `0o` octal, `0b` binary, with an optional sign and `_` between digits. Out of range for the type is an error. Not `0755` as octal: that is 755.
+- floats: decimal and exponent notation, `.inf`, `-.inf`, `.nan` (also capitalized)
+- `enum`: the name of a value, style insensitive, or its ordinal
+- `Option[T]`, `ref T`: `null`, `Null`, `NULL`, `~` or an empty value give `none` or `nil`
+- `distinct`: as its base type
+- object variants: the discriminator key must come before the keys of its branches
+- `JsonNode`: any value; plain scalars resolved with the YAML 1.2 core schema (`no` is a string, `0x10` an int)
+
+So, from [the yaml document from hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell):
+`NO` (Norway), `1.10`, `22:22` and `010` are what they look like when the field is a string.
+
+## Left out on purpose
+
+These are errors, each with its own message:
+
+- anchors (`&a`), aliases (`*a`) and merge keys (`<<: *a`)
+- tags (`!!str`, `!custom`) and directives (`%YAML`)
+- complex mapping keys (`? key`) and YAML sets written with `?`
+- multiple documents in one input
+- tabs as whitespace
+
+A config file is easier to read without them, and anchors are where
+[billion laughs](https://en.wikipedia.org/wiki/Billion_laughs_attack) documents come from.
+
+## Errors
+
+An error points at the token that caused it, with a 1-based line and column (in characters),
+the path of the value and the line itself:
+
+```text
+line 4, column 9, at db.port: Invalid integer: eighty
+ 4 |   port: eighty
+   |         ^
+```
+
+`validate`, and the overloads of `fromYaml` and `fromFrontMatter` that take `err`, give the same
+error as data (`YamlIssue`: `msg`, `line`, `column`, `offset`, `path`, `snippet`) and never raise.
+
+## Dumping
+
+`toYaml` writes block style, two spaces per level, and reads back to the same value. It quotes
+every string that another YAML parser (1.1 or 1.2) could read as something else (`"no"`,
+`"1.10"`, `"y"`, `"~"`, `"0x10"`), and writes strings with line breaks as literal block scalars.
