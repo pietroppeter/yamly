@@ -543,12 +543,12 @@ proc parseIntLit(s: string, neg: var bool, mag: var BiggestUInt): bool =
   if i < s.len and s[i] in {'+', '-'}:
     neg = s[i] == '-'
     inc i
-  var base = 10'u64
+  var base: BiggestUInt = 10 # BiggestUInt is uint32 on JS with Nim 1.6
   if i + 1 < s.len and s[i] == '0' and s[i + 1] in {'x', 'X', 'o', 'O', 'b', 'B'}:
     base = case s[i + 1]
-      of 'x', 'X': 16'u64
-      of 'o', 'O': 8'u64
-      else: 2'u64
+      of 'x', 'X': BiggestUInt(16)
+      of 'o', 'O': BiggestUInt(8)
+      else: BiggestUInt(2)
     inc i, 2
   var any = false
   while i < s.len:
