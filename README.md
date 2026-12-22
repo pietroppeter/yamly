@@ -86,7 +86,7 @@ nimble install https://github.com/pietroppeter/yammy
   wrong, never accepts invalid YAML, and never crashes.
 - **Not slow by accident.** Into types, about as fast as std/json reads the same data as JSON,
   faster than NimYAML and openparser, and 15 to 1500 times faster than Python's YAML libraries;
-  linear in the size of the input ([Performance](https://pietroppeter.github.io/yamly/performance.html)).
+  linear in the size of the input ([Performance](https://pietroppeter.github.io/yammy/performance.html)).
 
 ## Compared
 
@@ -119,7 +119,7 @@ Nim 3), from the same code: `parse.nim` and `dump.nim` import one compatibility 
   Nimony's std/sets doesn't have.
 - Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare `ValueError`
   there. Use `validate`, or the overloads with `err`, to get the issue.
-- How it works: [yammy on Nimony](https://pietroppeter.github.io/yamly/nimony.html).
+- How it works: [yammy on Nimony](https://pietroppeter.github.io/yammy/nimony.html).
 
 ## Development
 
