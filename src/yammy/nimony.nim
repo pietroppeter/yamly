@@ -1,15 +1,15 @@
-## The Nimony compatibility layer of yamly: what yamly needs that Nimony's standard library
+## The Nimony compatibility layer of yammy: what yammy needs that Nimony's standard library
 ## doesn't have yet, or has differently. Imported by parse.nim and dump.nim only under
-## `when defined(nimony)`; the rest of yamly is the same code for both compilers.
+## `when defined(nimony)`; the rest of yammy is the same code for both compilers.
 ##
-## What is different in Nimony, and how yamly deals with it:
-## - Exceptions are `ErrorCode` values, no exception objects: yamly keeps the message in its
+## What is different in Nimony, and how yammy deals with it:
+## - Exceptions are `ErrorCode` values, no exception objects: yammy keeps the message in its
 ##   context (`YamlParseContext.err`) and raises `ValueError` (see `error` in parse.nim).
 ##   `fromYaml(s, T, err)` returns the message on both compilers.
 ## - Every proc that can raise says so (`{.raises.}`): parse.nim pushes it on all its procs.
 ## - Generic bodies are checked before instantiation, so `when T is object` doesn't make
-##   `fieldPairs` available: that needs an overload constrained to `object` (yamly has it).
-## - Not yet in Nimony's std, so not in yamly-on-Nimony (yet): JsonNode values (Nimony's
+##   `fieldPairs` available: that needs an overload constrained to `object` (yammy has it).
+## - Not yet in Nimony's std, so not in yammy-on-Nimony (yet): JsonNode values (Nimony's
 ##   `std/json` is a read-only NIF view), macros that read types (`getTypeInst`, used for
 ##   object variants), `isNamedTuple`/`tupleLen` (tuples), `HashSet`/`Table` overloads.
 import std/[strutils, parseutils]

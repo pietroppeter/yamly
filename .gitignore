@@ -9,4 +9,6 @@ nimcache
 *.pdb
 *.ilk
 .*
+!.github/
+!.gitignore
 *.js

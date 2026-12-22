@@ -18,6 +18,9 @@ jobs:
         repo-token: ${{ secrets.GITHUB_TOKEN }}
     - run: nimble test -y
     - run: nimble test --mm:orc -y
+    # the JavaScript backend, on node (one OS is enough)
+    - if: runner.os == 'Linux'
+      run: nimble testjs -y
 
   nimony:
     # the part of the tests that runs on both compilers (tests/tboth.nim), on Nimony,

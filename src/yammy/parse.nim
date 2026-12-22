@@ -3,7 +3,6 @@ when defined(nimony):
   import std / [options, typetraits, assertions, unicode]
   import nimony
   {.feature: "v2".}   # Nim 2 compatibility: untyped generics and templates, and more
-  {.push raises.}
 else:
   import std / [strutils, options, typetraits, tables, sets, json, macros]
   from std / unicode import Rune, toUTF8
@@ -14,15 +13,31 @@ type
     ownerKey  ## a mapping key (`key: value`)
     ownerDash ## a block sequence entry (`- value`)
     ownerTop  ## the start of the document
+  YamlIssue* = object
+    ## An error as data: what went wrong and where. `msg == ""` means no error.
+    msg*: string     ## the problem, without its position
+    line*: int       ## 1-based (0 when there is no error)
+    column*: int     ## 1-based, in characters (UTF-8 code points), at the start of the token
+    offset*: int     ## byte offset in the input
+    path*: string    ## where in the document, like `servers[1].port` ("" for the top level)
+    snippet*: string ## the line with the error and a caret under the column
   YamlParseContext* = object
     data*: string
     idx*: int
     ind*: int ## column of the owner (key or dash) of the current value, -1 at top level
     owner*: YamlOwner
     flow*: int ## nesting depth of flow collections (`[...]` and `{...}`)
-    err*: string ## Nimony: the message of the last error (Nim raises it in a YamlError)
+    strict*: bool ## unknown keys of an object (or named tuple) are an error
+    tok*: int ## offset where the last scalar or key started: errors about it point there
+    path*: seq[string] ## the keys and `[i]` indices that lead to the current value
+    issue*: YamlIssue ## the last error (Nimony raises a bare ValueError: read it here)
 when not defined(nimony):
   type YamlError* = object of ValueError
+    issue*: YamlIssue ## the same error as data: line, column, path, snippet
+
+proc newYamlParseContext*(data: string, strict = false): YamlParseContext =
+  ## a context to parse `data` from its start
+  YamlParseContext(data: data, idx: 0, ind: -1, owner: ownerTop, strict: strict)
 
 template ch*(y: YamlParseContext): char = y.data[y.idx]
 
@@ -36,7 +51,7 @@ proc peek*(y: YamlParseContext, offset = 0): char =
   if i >= 0 and i < y.data.len: y.data[i] else: '\0'
 
 proc col*(y: YamlParseContext): int =
-  ## column of current position
+  ## column of current position (0-based, in bytes: for indentation)
   var i = y.idx - 1
   while i >= 0 and y.data[i] notin {'\n', '\r'}:
     dec i
@@ -56,18 +71,115 @@ proc line*(y: YamlParseContext): int =
     if y.data[i] == '\n':
       inc result
 
-proc errorMsg(y: YamlParseContext, msg: string): string =
-  msg & " At line " & $y.line & ", column " & $y.col & " (offset: " & $y.idx & ")"
+proc pathString*(path: seq[string]): string =
+  ## `@["servers", "[1]", "port"]` is `servers[1].port`
+  result = ""
+  for p in path:
+    if result.len > 0 and p.len > 0 and p[0] != '[':
+      result.add '.'
+    result.add p
+
+proc issueAt*(data: string, at: int, msg: string, path = ""): YamlIssue =
+  ## the issue `msg` at byte offset `at` of `data`, with its line, column and snippet
+  let at = max(0, min(at, data.len))
+  var
+    line = 1
+    start = 0
+  for i in 0 ..< at:
+    if data[i] == '\n':
+      inc line
+      start = i + 1
+  var stop = start
+  while stop < data.len and data[stop] notin {'\n', '\r'}:
+    inc stop
+  var column = 1
+  for i in start ..< min(at, stop):
+    if (ord(data[i]) and 0xC0) != 0x80: # count UTF-8 code points, not bytes
+      inc column
+  let num = $line
+  var snippet = " " & num & " | " & data[start ..< stop] & "\n " & ' '.repeat(num.len) & " | "
+  snippet.add ' '.repeat(column - 1)
+  snippet.add '^'
+  YamlIssue(msg: msg, line: line, column: column, offset: at, path: path, snippet: snippet)
+
+proc `$`*(e: YamlIssue): string =
+  ## `line 3, column 7, at port: Invalid integer: eighty`, then the snippet; "" if no error
+  if e.msg.len == 0:
+    return ""
+  result = "line " & $e.line & ", column " & $e.column
+  if e.path.len > 0:
+    result.add ", at " & e.path
+  result.add ": " & e.msg & "\n" & e.snippet
+
+const bom = "\xEF\xBB\xBF"
+
+proc frontMatterStart(s: string): int =
+  ## offset of the line after the opening `---` of a front matter, -1 if there is none
+  let b = if s.continuesWith(bom, 0): bom.len else: 0
+  if not s.continuesWith("---", b):
+    return -1
+  var i = b + 3
+  while i < s.len and s[i] == ' ':
+    inc i
+  if i < s.len and s[i] == '\r':
+    inc i
+  if i < s.len and s[i] == '\n':
+    return i + 1
+  -1
+
+proc afterLine(s: string, i: int): int =
+  ## offset of the start of the line after the one at offset i
+  result = i
+  while result < s.len and s[result] notin {'\n', '\r'}:
+    inc result
+  if result < s.len and s[result] == '\r':
+    inc result
+  if result < s.len and s[result] == '\n':
+    inc result
+
+proc splitFrontMatter*(s: string, yaml, body: var string): bool =
+  ## splits `s` into its front matter (`yaml`, without the `---` lines) and `body`.
+  ## Returns false (yaml = "", body = s) if `s` has no front matter or it is not closed.
+  ## Only looks for the closing line, does not parse: use `fromFrontMatter` for that.
+  yaml = ""
+  body = s
+  let start = frontMatterStart(s)
+  if start < 0:
+    return false
+  var i = start
+  while i < s.len:
+    if (s.continuesWith("---", i) or s.continuesWith("...", i)) and
+        (i + 3 == s.len or s[i + 3] in {' ', '\n', '\r'}):
+      yaml = s[start ..< i]
+      body = s[afterLine(s, i) ..< s.len]
+      return true
+    i = afterLine(s, i)
+  false
 
 when defined(nimony):
-  template error*(y: var YamlParseContext, msg: string) =
-    ## Nimony raises error codes, not objects: the message stays in the context.
-    y.err = y.errorMsg(msg)
+  {.push raises.} # from here on every proc may raise (the helpers above never do)
+
+when defined(nimony):
+  template errorAt*(y: var YamlParseContext, at: int, msg: string) =
+    ## raises the error `msg` at offset `at`.
+    ## Nimony raises error codes, not objects: the issue stays in the context.
+    y.issue = issueAt(y.data, at, msg, pathString(y.path))
     raise ValueError
 else:
-  template error*(y: YamlParseContext, msg: string) =
-    ## Shortcut to raise an exception.
-    raise newException(YamlError, y.errorMsg(msg))
+  template errorAt*(y: var YamlParseContext, at: int, msg: string) =
+    ## raises a YamlError with the issue `msg` at offset `at`
+    y.issue = issueAt(y.data, at, msg, pathString(y.path))
+    var e = newException(YamlError, $y.issue)
+    e.issue = y.issue
+    raise e
+
+template error*(y: var YamlParseContext, msg: string) =
+  ## raises the error `msg` at the current position
+  y.errorAt(y.idx, msg)
+
+template errorTok*(y: var YamlParseContext, msg: string) =
+  ## raises the error `msg` at the start of the last scalar or key
+  y.errorAt(y.tok, msg)
 
 when defined(nimony):
   template attempt(body, otherwise: untyped) =
@@ -167,6 +279,7 @@ proc parseSymbol*(y: var YamlParseContext): string =
   ## parses a single line plain scalar and returns it
   ## used for numbers, booleans and null
   discard y.eatSpaceAndComments
+  y.tok = y.idx
   if y.atValueEnd:
     y.error("Expected a value, found nothing.")
   if y.ch in {'"', '\''}:
@@ -236,11 +349,12 @@ proc parseHexChar(y: var YamlParseContext, n: int): int =
 proc parseDoubleQuoted*(y: var YamlParseContext): string =
   ## parses a double quoted string (with escapes), current char must be `"`
   result = ""
+  let start = y.idx
   inc y
   var keep = 0 # escaped chars are not stripped when folding lines
   while true:
     if not y.hasChar:
-      y.error("Unterminated double quoted string.")
+      y.errorAt(start, "Unterminated double quoted string.")
     case y.ch
     of '"':
       inc y
@@ -248,7 +362,7 @@ proc parseDoubleQuoted*(y: var YamlParseContext): string =
     of '\\':
       inc y
       if not y.hasChar:
-        y.error("Unterminated double quoted string.")
+        y.errorAt(start, "Unterminated double quoted string.")
       case y.ch
       of '0': result.add '\0'
       of 'a': result.add '\a'
@@ -292,10 +406,11 @@ proc parseDoubleQuoted*(y: var YamlParseContext): string =
 proc parseSingleQuoted*(y: var YamlParseContext): string =
   ## parses a single quoted string, current char must be `'`
   result = ""
+  let start = y.idx
   inc y
   while true:
     if not y.hasChar:
-      y.error("Unterminated single quoted string.")
+      y.errorAt(start, "Unterminated single quoted string.")
     case y.ch
     of '\'':
       if y.peek(1) == '\'':
@@ -388,6 +503,7 @@ proc parseBlockScalar*(y: var YamlParseContext): string =
 proc parseHook*(y: var YamlParseContext, v: var string) =
   ## parses a string (plain, quoted or block scalar); an empty value gives ""
   discard y.eatSpaceAndComments
+  y.tok = y.idx
   if y.atValueEnd:
     v = ""
     return
@@ -410,13 +526,15 @@ proc parseHook*(y: var YamlParseContext, v: var string) =
     v = y.parsePlain
   else:
     v = y.parsePlain
+  if y.flow == 0 and y.hasChar and y.ch == ':':
+    y.errorTok("Expected a string, found a mapping. Quote it if ':' is part of the text.")
 
 proc parseHook*(y: var YamlParseContext, v: var char) =
   ## parses a string made of a single char
   var s = ""
   y.parseHook(s)
   if s.len != 1:
-    y.error("Expected a single char, found: " & s)
+    y.errorTok("Expected a single char, found: " & s)
   v = s[0]
 
 proc parseIntLit(s: string, neg: var bool, mag: var BiggestUInt): bool =
@@ -456,20 +574,20 @@ proc parseHook*[T: SomeInteger](y: var YamlParseContext, v: var T) =
     neg = false
     mag: BiggestUInt = 0
   if not parseIntLit(s, neg, mag):
-    y.error("Invalid integer: " & s)
+    y.errorTok("Invalid integer: " & s)
   when v is SomeUnsignedInt:
     if neg and mag > 0 or mag > BiggestUInt(high(typeof(v))):
-      y.error("Integer out of range: " & s)
+      y.errorTok("Integer out of range: " & s)
     v = typeof(v)(mag)
   else:
     if neg:
       if mag > BiggestUInt(high(BiggestInt)) + 1 or
           mag > BiggestUInt(-(low(typeof(v)).BiggestInt + 1)) + 1:
-        y.error("Integer out of range: " & s)
+        y.errorTok("Integer out of range: " & s)
       v = if mag == 0: typeof(v)(0) else: typeof(v)(-BiggestInt(mag - 1) - 1)
     else:
       if mag > BiggestUInt(high(typeof(v))):
-        y.error("Integer out of range: " & s)
+        y.errorTok("Integer out of range: " & s)
       v = typeof(v)(mag)
 
 proc parseHook*[T: SomeFloat](y: var YamlParseContext, v: var T) =
@@ -486,7 +604,7 @@ proc parseHook*[T: SomeFloat](y: var YamlParseContext, v: var T) =
     attempt:
       v = typeof(v)(parseFloat(s.replace("_", "")))
     do:
-      y.error("Invalid float: " & s)
+      y.errorTok("Invalid float: " & s)
 
 proc parseHook*(y: var YamlParseContext, v: var bool) =
   ## parses a bool, only true and false (also capitalized or uppercase) are valid
@@ -497,7 +615,7 @@ proc parseHook*(y: var YamlParseContext, v: var bool) =
   of "false", "False", "FALSE":
     v = false
   else:
-    y.error("Invalid bool (expected true or false): " & s)
+    y.errorTok("Invalid bool (expected true or false): " & s)
 
 proc parseHook*[T: enum](y: var YamlParseContext, v: var T) =
   ## parses an enum from its name (style insensitive) or from its ordinal value
@@ -513,7 +631,11 @@ proc parseHook*[T: enum](y: var YamlParseContext, v: var T) =
         mag >= BiggestUInt(max(ord(low(T)), 0)):
       v = T(mag)
     else:
-      y.error("Invalid value for enum " & $T & ": " & s)
+      var names = ""
+      for e in T:
+        if names.len > 0: names.add ", "
+        names.add $e
+      y.errorTok("Invalid value for enum " & $T & ": " & s & ". Expected one of: " & names & ".")
 
 proc skipNull*(y: var YamlParseContext): bool =
   ## to be called after eatSpaceAndComments, consumes a null value
@@ -554,6 +676,7 @@ when not defined(nimony):
 proc parseKey*(y: var YamlParseContext): string =
   ## parses a mapping key (plain or quoted) and the following `:`
   var quoted = true
+  y.tok = y.idx
   case y.ch
   of '"':
     result = y.parseDoubleQuoted
@@ -571,7 +694,7 @@ proc parseKey*(y: var YamlParseContext): string =
   discard y.eatSpace
   if not y.hasChar or y.ch != ':' or not quoted and
       not (y.peek(1) in {' ', '\n', '\r', '\0'} or y.flow > 0 and y.peek(1) in flowIndicators):
-    y.error("Expected ':' after mapping key '" & result & "'.")
+    y.errorTok("Expected ':' after mapping key '" & result & "'.")
   inc y
 
 proc isMappingStart*(y: var YamlParseContext): bool =
@@ -591,6 +714,31 @@ proc isMappingStart*(y: var YamlParseContext): bool =
     result = false
   y.idx = save
 
+proc foundText*(y: YamlParseContext): string =
+  ## what is at the current position, up to the end of the line (for error messages)
+  result = ""
+  var i = y.idx
+  while i < y.data.len and y.data[i] notin {'\n', '\r'} and result.len < 30:
+    result.add y.data[i]
+    inc i
+  while result.len > 0 and result[result.len - 1] == ' ':
+    result.setLen(result.len - 1)
+
+proc checkKey(y: var YamlParseContext, seen: var seq[string], seenAt: var seq[int], key: string) =
+  ## a key can appear only once in a mapping (to be called right after parseKey)
+  for i in 0 ..< seen.len:
+    if seen[i] == key:
+      y.errorTok("Duplicate key '" & key & "' (first at line " &
+        $issueAt(y.data, seenAt[i], "").line & ").")
+  seen.add key
+  seenAt.add y.tok
+
+template inPath(y: var YamlParseContext, step: string, body: untyped) =
+  ## runs body with `step` (a key or `[i]`) added to the path
+  y.path.add step
+  body
+  y.path.setLen(y.path.len - 1)
+
 template withOwner(y: var YamlParseContext, newInd: int, newOwner: YamlOwner, body: untyped) =
   let
     savedInd = y.ind
@@ -605,6 +753,7 @@ template parseFlowSeqImpl*(y: var YamlParseContext, body: untyped) =
   ## parses a flow sequence `[a, b, c]`, body is run for every entry
   inc y
   inc y.flow
+  var n = 0
   while true:
     discard y.eatSpaceAndComments
     if not y.hasChar:
@@ -612,7 +761,9 @@ template parseFlowSeqImpl*(y: var YamlParseContext, body: untyped) =
     if y.ch == ']':
       inc y
       break
-    body
+    y.inPath("[" & $n & "]"):
+      body
+    inc n
     discard y.eatSpaceAndComments
     if not y.hasChar:
       y.error("Unterminated flow sequence.")
@@ -630,6 +781,9 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
   ## with `key` (string) defined
   inc y
   inc y.flow
+  var
+    seen: seq[string] = @[]
+    seenAt: seq[int] = @[]
   while true:
     discard y.eatSpaceAndComments
     if not y.hasChar:
@@ -638,7 +792,9 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
       inc y
       break
     let key = y.parseKey
-    body
+    y.checkKey(seen, seenAt, key)
+    y.inPath(key):
+      body
     discard y.eatSpaceAndComments
     if not y.hasChar:
       y.error("Unterminated flow mapping.")
@@ -661,16 +817,19 @@ template parseSeqImpl*(y: var YamlParseContext, body: untyped) =
     y.parseFlowSeqImpl(body)
   else:
     if not y.isDash:
-      y.error("Expected a sequence.")
+      y.error("Expected a sequence, found '" & y.foundText & "'.")
     if y.flow > 0:
       y.error("Block sequences are not allowed inside flow collections.")
     if not y.atLineStart and y.owner == ownerKey:
       y.error("A block sequence cannot start on the same line as its key.")
     let c = y.col
+    var n = 0
     while true:
       inc y
       y.withOwner(c, ownerDash):
-        body
+        y.inPath("[" & $n & "]"):
+          body
+      inc n
       discard y.eatSpaceAndComments
       if not y.hasChar or y.isDocMarker:
         break
@@ -697,10 +856,15 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
     if not y.atLineStart and y.owner == ownerKey:
       y.error("A block mapping cannot start on the same line as its key.")
     let c = y.col
+    var
+      seen: seq[string] = @[]
+      seenAt: seq[int] = @[]
     while true:
       let key = y.parseKey
+      y.checkKey(seen, seenAt, key)
       y.withOwner(c, ownerKey):
-        body
+        y.inPath(key):
+          body
       discard y.eatSpaceAndComments
       if not y.hasChar or y.isDocMarker:
         break
@@ -715,6 +879,42 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
 proc fieldMatches*(field, key: string): bool =
   ## yaml key matches a nim field if equal or equal up to style (snake_case, kebab-case)
   field == key or nimIdentNormalize(field) == nimIdentNormalize(key.replace('-', '_'))
+
+proc editDistance(a, b: string): int =
+  ## Levenshtein distance, for "did you mean"
+  var
+    prev = newSeq[int](b.len + 1)
+    cur = newSeq[int](b.len + 1)
+  for j in 0 .. b.len:
+    prev[j] = j
+  for i in 1 .. a.len:
+    cur[0] = i
+    for j in 1 .. b.len:
+      let cost = if a[i - 1] == b[j - 1]: 0 else: 1
+      cur[j] = min(min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost)
+    for j in 0 .. b.len:
+      prev[j] = cur[j]
+  prev[b.len]
+
+proc unknownKey*(y: var YamlParseContext, key: string, names: seq[string]) =
+  ## raises the error for an unknown key in strict mode, suggesting the closest field
+  let k = toLowerAscii(key.replace("_", "").replace("-", ""))
+  var
+    best = ""
+    bestDist = max(2, k.len div 3) + 1
+  for n in names:
+    let
+      m = toLowerAscii(n.replace("_", ""))
+      d = if k.len >= 3 and (m.startsWith(k) or k.startsWith(m)): 1 else: editDistance(k, m)
+    if d < bestDist:
+      best = n
+      bestDist = d
+  if best.len > 0:
+    y.errorTok("Unknown key '" & key & "'. Did you mean '" & best & "'?")
+  elif names.len > 0:
+    y.errorTok("Unknown key '" & key & "'. Expected one of: " & names.join(", ") & ".")
+  else:
+    y.errorTok("Unknown key '" & key & "'.")
 
 proc parseHook*[T](y: var YamlParseContext, v: var seq[T])
 proc parseHook*[I, T](y: var YamlParseContext, v: var array[I, T])
@@ -799,7 +999,7 @@ when not defined(nimony):
         if ky.hasChar:
           ky.error("Unexpected content.")
       except YamlError as e:
-        y.error("Invalid key '" & s & "': " & e.msg)
+        y.errorTok("Invalid key '" & s & "': " & e.issue.msg)
 
   proc parseHook*[K, V](y: var YamlParseContext, v: var (Table[K, V] | OrderedTable[K, V])) =
     ## parses a table from a mapping
@@ -809,11 +1009,14 @@ when not defined(nimony):
         k = default(K)
         e: V
       y.parseKeyAs(key, k)
+      if k in v:
+        y.errorTok("Duplicate key '" & key & "'.")
       y.parseHook(e)
       v[k] = e
 
-template parseFieldsImpl(y: var YamlParseContext, v: typed, key: string, disc = "") =
-  ## parses value for field with name matching key (or skips it)
+template parseFieldsImpl(y: var YamlParseContext, v: typed, key: string,
+    done: var seq[string], disc = "") =
+  ## parses value for field with name matching key (or skips it, or in strict mode raises)
   var
     k = key
     found = false
@@ -823,8 +1026,17 @@ template parseFieldsImpl(y: var YamlParseContext, v: typed, key: string, disc = 
     when name != disc:
       if not found and fieldMatches(name, k):
         found = true
+        if name in done:
+          y.errorTok("Key '" & key & "' sets field '" & name & "' again.")
+        done.add name
         y.parseHook(e)
   if not found:
+    if y.strict:
+      var names: seq[string] = @[]
+      for name, e in v.fieldPairs:
+        when name != disc:
+          names.add name
+      y.unknownKey(key, names)
     y.skipValue
 
 when not defined(nimony):
@@ -850,8 +1062,9 @@ when not defined(nimony):
   proc parseHook*[T: tuple](y: var YamlParseContext, v: var T) =
     ## parses a named tuple from a mapping and an unnamed tuple from a sequence
     when T.isNamedTuple:
+      var done: seq[string] = @[]
       y.parseMapImpl(key):
-        y.parseFieldsImpl(v, key)
+        y.parseFieldsImpl(v, key, done)
     else:
       var n = 0
       y.parseSeqImpl:
@@ -870,27 +1083,37 @@ when not defined(nimony):
 when defined(nimony):
   proc parseHook*[T: object](y: var YamlParseContext, v: var T) =
     ## parses an object from a mapping (Nimony: no hooks and no object variants yet).
-    ## extra keys are ignored, missing keys keep their default value.
+    ## unknown keys are skipped (an error in strict mode), missing keys keep their default value.
+    var done: seq[string] = @[]
     y.parseMapImpl(key):
       var found = false
       for name, e in fieldPairs(v):
         if not found and fieldMatches(name, key):
           found = true
+          if name in done:
+            y.errorTok("Key '" & key & "' sets field '" & name & "' again.")
+          done.add name
           y.parseHook(e)
       if not found:
+        if y.strict:
+          var names: seq[string] = @[]
+          for name, e in fieldPairs(v):
+            names.add name
+          y.unknownKey(key, names)
         y.skipValue
 else:
   proc parseHook*[T: object](y: var YamlParseContext, v: var T) =
     ## parses an object from a mapping.
-    ## extra keys are ignored, missing keys keep their default value.
+    ## unknown keys are skipped (an error in strict mode), missing keys keep their default value.
     ## hooks used (if defined): `newHook(v)`, `renameHook(v, key)`, `postHook(v)`
     ## for object variants the discriminator must come before the fields of its branches.
     const disc = discriminatorName(T)
     when compiles(newHook(v)):
       newHook(v)
+    var done: seq[string] = @[]
     when disc == "":
       y.parseMapImpl(key):
-        y.parseFieldsImpl(v, key)
+        y.parseFieldsImpl(v, key, done)
     else:
       y.parseMapImpl(key):
         if fieldMatches(disc, key):
@@ -907,7 +1130,7 @@ else:
               when n1 == n2 and n1 != disc:
                 e1 = e2
         else:
-          y.parseFieldsImpl(v, key, disc)
+          y.parseFieldsImpl(v, key, done, disc)
     when compiles(postHook(v)):
       postHook(v)
 
@@ -1043,35 +1266,107 @@ proc fromYaml*[T](y: var YamlParseContext, x: typedesc[T]): T =
       y.error("Multiple documents are not supported.")
     y.error("Unexpected content after value.")
 
-proc fromYaml*[T](s: string, x: typedesc[T]): T =
+proc fromYaml*[T](s: string, x: typedesc[T], strict = false): T =
   ## Takes yaml and outputs the object it represents.
-  ## * Extra yaml fields are ignored.
-  ## * Missing yaml fields keep their default values.
+  ## * Unknown keys are skipped, or with `strict = true` they are an error.
+  ## * Missing keys keep their default values.
+  ## * A key twice in the same mapping is always an error.
   ## * `proc newHook(foo: var ...)` Can be used to populate default values.
-  ## Nim raises a `YamlError` with the message; Nimony raises `ValueError` (use the
-  ## overload with `err` to get the message).
-  var y = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
+  ## Nim raises a `YamlError` (its `issue` has line, column, path and snippet); Nimony raises
+  ## `ValueError` (use the overload with `err`, or `validate`, to get the issue).
+  var y = newYamlParseContext(s, strict)
   y.fromYaml(T)
+
+proc fromFrontMatter*[T](y: var YamlParseContext, x: typedesc[T]): T =
+  ## parses the front matter at the start of the context's data (a Markdown file, say):
+  ## the yaml between a first line `---` and the next line `---` (or `...`).
+  ## Leaves `y.idx` at the start of the body. No front matter parses like an empty document.
+  result = default(T)
+  let start = frontMatterStart(y.data)
+  if start < 0:
+    var empty = newYamlParseContext("", y.strict)
+    result = empty.fromYaml(T)
+    y.idx = 0
+    return
+  y.idx = start
+  y.parseHook(result)
+  discard y.eatSpaceAndComments
+  if not y.hasChar:
+    y.errorAt((if y.data.continuesWith(bom, 0): bom.len else: 0), "Front matter not closed: no line '---' after this one.")
+  if not y.isDocMarker:
+    y.error("Unexpected content after value.")
+  y.idx = afterLine(y.data, y.idx)
+
+proc fromFrontMatter*[T](s: string, x: typedesc[T], strict = false): T =
+  ## parses the front matter of `s` (yaml between a first line `---` and the next `---`)
+  ## into a `T`, and ignores the rest. Errors report lines and columns of `s` itself.
+  var y = newYamlParseContext(s, strict)
+  y.fromFrontMatter(T)
+
+proc fromFrontMatter*[T](s: string, x: typedesc[T], body: var string, strict = false): T =
+  ## like `fromFrontMatter(s, T)`, and `body` gets what follows the front matter
+  var y = newYamlParseContext(s, strict)
+  result = y.fromFrontMatter(T)
+  body = s[y.idx ..< s.len]
 
 when defined(release):
   {.pop.}
 when defined(nimony):
   {.pop.}
 
-proc fromYaml*[T](s: string, x: typedesc[T], err: var string): T =
-  ## Like `fromYaml(s, T)`, but never raises: on error `err` gets the message
-  ## (and the result is the default value), on success `err` is "". Same on Nim and Nimony.
-  var y = YamlParseContext(data: s, idx: 0, ind: -1, owner: ownerTop)
-  err = ""
+template catching(y: var YamlParseContext, err: var YamlIssue, body: untyped) =
+  ## runs body; an error goes to `err` instead of raising
+  err = YamlIssue()
   when defined(nimony):
     try:
-      result = y.fromYaml(T)
+      body
     except:
-      err = y.err
-      result = default(T)
+      err = y.issue
   else:
     try:
-      result = y.fromYaml(T)
+      body
     except YamlError as e:
-      err = e.msg
-      result = default(T)
+      err = e.issue
+    except CatchableError as e: # a hook's own error
+      err = issueAt(y.data, y.idx, e.msg, pathString(y.path))
+
+proc fromYaml*[T](s: string, x: typedesc[T], err: var YamlIssue, strict = false): T =
+  ## Like `fromYaml(s, T)`, but never raises: on error `err` gets the issue
+  ## (and the result is the default value), on success `err.msg` is "". Same on Nim and Nimony.
+  var y = newYamlParseContext(s, strict)
+  result = default(T)
+  y.catching(err):
+    result = y.fromYaml(T)
+  if err.msg.len > 0:
+    result = default(T)
+
+proc fromYaml*[T](s: string, x: typedesc[T], err: var string, strict = false): T =
+  ## Like `fromYaml(s, T, err: var YamlIssue)`, with the issue as text ("" if none)
+  var issue = YamlIssue()
+  result = fromYaml(s, T, issue, strict)
+  err = $issue
+
+proc fromFrontMatter*[T](s: string, x: typedesc[T], body: var string, err: var YamlIssue,
+    strict = false): T =
+  ## Like `fromFrontMatter(s, T, body)`, but never raises: on error `err` gets the issue
+  ## (`body` is then "").
+  var y = newYamlParseContext(s, strict)
+  result = default(T)
+  y.catching(err):
+    result = y.fromFrontMatter(T)
+  if err.msg.len > 0:
+    result = default(T)
+    body = ""
+  else:
+    body = s[y.idx ..< s.len]
+
+proc fromFrontMatter*[T](s: string, x: typedesc[T], err: var YamlIssue, strict = false): T =
+  ## Like `fromFrontMatter(s, T)`, but never raises: on error `err` gets the issue.
+  var body = ""
+  result = fromFrontMatter(s, T, body, err, strict)
+
+proc validate*[T](s: string, x: typedesc[T], strict = false): YamlIssue =
+  ## Checks that `s` is a valid `T` in yaml. Returns the first issue, or one with
+  ## `msg == ""` if there is none. Never raises: made for editors and web pages (JS backend).
+  result = YamlIssue()
+  discard fromYaml(s, T, result, strict)

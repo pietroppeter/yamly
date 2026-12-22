@@ -6,7 +6,7 @@ when defined(nimony):
   import std/[assertions, syncio]
   {.feature: "lenientnils".}   # `next: ref Db` may be nil, as in Nim
   {.feature: "assumeSync".}    # the `failures` counter is a plain global
-import yamly
+import yammy
 
 var failures = 0
 proc check(label: string, ok: bool) =
@@ -20,6 +20,7 @@ proc parses[T](x: typedesc[T], src: string): T =
   check(src & " -> " & err, err.len == 0)
 
 proc fails[T](x: typedesc[T], src, part: string) =
+  ## the error message (as text) contains `part`
   var err = ""
   discard src.fromYaml(T, err)
   check("expected error with '" & part & "' for: " & src & ", got: '" & err & "'", part in err)
@@ -123,7 +124,60 @@ block:
   fails(Server, "tags: [a, b", "Unterminated flow sequence")
   fails(Server, "name: a\n---\nname: b", "Multiple documents are not supported")
   fails(uint8, "256", "Integer out of range")
+  fails(Db, "host: a\nhost: b", "Duplicate key 'host' (first at line 1)")
+  fails(Db, "{port: 1, port: 2}", "Duplicate key 'port'")
   echo "errors"
+
+# errors as data: line, column (1-based, at the token), path, snippet
+block:
+  let e = validate("name: a\ndb:\n  host: h\n  port: eighty\n", Server)
+  check("issue msg", e.msg == "Invalid integer: eighty")
+  check("issue line", e.line == 4)
+  check("issue column", e.column == 9)
+  check("issue path", e.path == "db.port")
+  check("issue snippet", e.snippet == " 4 |   port: eighty\n   |         ^")
+  check("issue text", $e == "line 4, column 9, at db.port: Invalid integer: eighty\n" & e.snippet)
+  check("issue seq path", validate("tags: [a, b]\ngrid: [1, x]", Server).path == "grid[1]")
+  check("utf-8 column", validate("name: café\nport: 1 x", Server).column == 7)
+  check("valid", validate("name: a", Server).msg == "")
+  echo "issues"
+
+# strict mode: unknown keys are an error
+block:
+  var err = ""
+  discard "name: a\nnmae: b".fromYaml(Server, err, strict = true)
+  check("strict did you mean", "Unknown key 'nmae'. Did you mean 'name'?" in err)
+  discard "host: a\nzzz: b".fromYaml(Db, err, strict = true)
+  check("strict expected", "Expected one of: host, port, ssl." in err)
+  discard "host: a\nzzz: b".fromYaml(Db, err)
+  check("lenient by default", err == "")
+  fails(Db, "port: 1\npo_rt: 2", "Key 'po_rt' sets field 'port' again")
+  echo "strict"
+
+# front matter
+block:
+  type Page = object
+    title: string
+    tags: seq[string]
+  let md = "---\ntitle: Candy\ntags: [a, b]\n---\n# Candy\n\ntext\n"
+  var
+    body = ""
+    e = YamlIssue()
+  let p = md.fromFrontMatter(Page, body, e)
+  check("front matter", e.msg == "" and p.title == "Candy" and p.tags == @["a", "b"])
+  check("body", body == "# Candy\n\ntext\n")
+  check("no front matter", "# just text".fromFrontMatter(Page, body, e).title == "" and
+    e.msg == "" and body == "# just text")
+  var yaml = ""
+  check("split", splitFrontMatter(md, yaml, body) and yaml == "title: Candy\ntags: [a, b]\n")
+  check("split none", not splitFrontMatter("# x", yaml, body) and body == "# x")
+  discard "---\ntitle: x\ntags: [a\n---\n".fromFrontMatter(Page, e)
+  check("front matter error line", e.line == 4 and e.msg.len > 0)
+  discard "---\ntitle: x\n".fromFrontMatter(Page, e)
+  check("not closed", "not closed" in e.msg and e.line == 1)
+  discard "---\ntitle: x\nlang: it\n...\nbody".fromFrontMatter(Page, e, strict = true)
+  check("front matter strict", e.line == 3 and "Unknown key 'lang'" in e.msg)
+  echo "front matter"
 
 # dump, and back
 block:

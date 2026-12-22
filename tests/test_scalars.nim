@@ -1,4 +1,4 @@
-import yamly, std / [unittest, options, math, strutils]
+import yammy, std / [unittest, options, math, strutils]
 
 type
   Color = enum

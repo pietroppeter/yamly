@@ -1,0 +1,65 @@
+name: Docs
+
+# Builds every page of the docs (docs/*.nim, nimib) and, on master, deploys them to GitHub Pages.
+# The HTML is not committed: it is built here, so every example on the site ran on this commit.
+# Pages must use "GitHub Actions" as its source (Settings > Pages).
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No committed HTML
+        run: |
+          html=$(git ls-files '*.html')
+          if [ -n "$html" ]; then
+            for f in $html; do echo "::error file=$f::generated page committed: CI builds it"; done
+            exit 1
+          fi
+
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: "2.2.4"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # nimib's markdown needs libpcre; the docs' own dependencies are pinned in docs/deps.sh
+      - run: sudo apt-get install -y -q libpcre3
+      - uses: actions/cache@v4
+        with:
+          path: docs/deps
+          key: docs-deps-${{ hashFiles('docs/deps.sh') }}
+      - run: sh docs/deps.sh
+
+      - name: Build the pages
+        run: nim r docs/build.nim
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

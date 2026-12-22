@@ -1,4 +1,4 @@
-import yamly, std / unittest
+import yammy, std / unittest
 
 suite "dump symbols":
   test "numbers":
