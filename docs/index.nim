@@ -13,7 +13,7 @@ nbText: """
 nbLede: """
 A sweet typed yaml dialect without hell. **yammy** reads YAML straight into your Nim types, the way [jsony](https://github.com/treeform/jsony)
 reads JSON. Your types are the schema, and the YAML from hell is an error, not a surprise.
-No dependencies, Nim ≥ 1.6, C and JavaScript, and it also compiles with Nimony.
+No dependencies, Nim ≥ 1.6 for C, Nim 2 for JavaScript, and it also compiles with Nimony.
 """
 
 nbTocHere
@@ -125,7 +125,7 @@ proc compared(): Tabella =
     ("unknown keys", "skipped, or an error (strict)", "an error", "skipped"),
     ("front matter", "yes", "no", "yes"),
     ("dependencies", "none", "none", "several"),
-    ("Nim", "≥ 1.6, JS, Nimony", "≥ 2.0", "≥ 2.2.10")]
+    ("Nim", "≥ 1.6 (JS: ≥ 2), Nimony", "≥ 2.0", "≥ 2.2.10")]
   tabella(rows):
     optCssTheme()
     optRowStriping()

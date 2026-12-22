@@ -5,7 +5,7 @@
 Your types are the schema, and the YAML from hell is an error, not a surprise.
 yammy parses a small, friendly dialect of YAML straight into Nim types, the way
 [jsony](https://github.com/treeform/jsony) does for JSON (it started as a port of jsony).
-No dependencies, about 1.5k lines, Nim ≥ 1.6, C and JavaScript backends, and it also compiles with
+No dependencies, about 1.5k lines, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it also compiles with
 [Nimony](#nimony).
 
 📚 Docs, with a live checker: **https://pietroppeter.github.io/yammy/**
@@ -87,7 +87,7 @@ nimble install https://github.com/pietroppeter/yammy
 | unknown keys | skipped, or error (strict) | error | skipped | error |
 | front matter | yes | no | yes | no |
 | dependencies | none | none | several | |
-| Nim | ≥ 1.6, JS, Nimony | ≥ 2.0 | ≥ 2.2.10 | |
+| Nim | ≥ 1.6 (JS: ≥ 2), Nimony | ≥ 2.0 | ≥ 2.2.10 | |
 
 The whole landscape of YAML in Nim (December 2026) is in
 [this explainer](https://pietroppeter.github.io/claude-artifacts/yamly/).

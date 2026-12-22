@@ -18,8 +18,9 @@ jobs:
         repo-token: ${{ secrets.GITHUB_TOKEN }}
     - run: nimble test -y
     - run: nimble test --mm:orc -y
-    # the JavaScript backend, on node (one OS is enough)
-    - if: runner.os == 'Linux'
+    # the JavaScript backend, on node (one OS is enough; Nim 2 only: with Nim 1.6,
+    # BiggestUInt is 32 bits on JS)
+    - if: runner.os == 'Linux' && matrix.nim == 'stable'
       run: nimble testjs -y
 
   nimony:
