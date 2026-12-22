@@ -1,6 +1,6 @@
 # yammy 🍬
 
-*sweet typed yaml dialect without hell*, for Nim.
+*sweet typed yaml dialect without [hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell)*, for Nim.
 
 Your types are the schema, and the YAML from hell is an error, not a surprise.
 yammy parses a small, friendly dialect of YAML straight into Nim types, the way

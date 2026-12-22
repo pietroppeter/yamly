@@ -11,7 +11,7 @@ nbText: """
 """
 
 nbLede: """
-A sweet typed yaml dialect without hell. **yammy** reads YAML straight into your Nim types, the way [jsony](https://github.com/treeform/jsony)
+A sweet typed yaml dialect without [hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell). **yammy** reads YAML straight into your Nim types, the way [jsony](https://github.com/treeform/jsony)
 reads JSON. Your types are the schema, and the YAML from hell is an error, not a surprise.
 No dependencies, Nim ≥ 1.6 for C, Nim 2 for JavaScript, and it also compiles with Nimony.
 """
