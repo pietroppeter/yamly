@@ -47,11 +47,19 @@ template initPage*(slug, pageTitle: string) =
   nb.backend.partials["header"] = navToHtml
   nb.backend.partials["footer"] = footToHtml
 
+const search = "<meta name=\"claude:search\" content=\"The documentation of yammy, a Nim " &
+  "library that reads a small, typed dialect of YAML straight into Nim types. Candy-coloured pages " &
+  "with runnable examples, a live YAML checker and a form generated from a type, and an API reference.\">"
+
 proc finish*(f: string) =
-  ## after nbSave: the contents (if the page asked for them) and the code fences highlighted
+  ## after nbSave: the contents (if the page asked for them), the code fences highlighted,
+  ## and a description for search right after the title
   if "<!-- yammy:toc -->" in readFile(f):
     addToc(f)
-  writeFile(f, highlightFences(readFile(f)))
+  var html = highlightFences(readFile(f))
+  let t = html.find("</title>")
+  if t >= 0: html.insert(search, t + 8)
+  writeFile(f, html)
 
 template finishPage* =
   ## the last line of every page
