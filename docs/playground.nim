@@ -23,7 +23,7 @@ type
     city: string
     seats: int
     open: bool
-    provinces: seq[string]
+    shipsTo: seq[string]
   Post = object
     title: string
     date: string
@@ -53,9 +53,9 @@ proc check(kind, src: string, strict: bool): (bool, string) =
 
 const samples = {
   "recipe": "name: Tiramisù\norigin: TV        # Treviso\nrest: 6:00        # a string: \"6:00\"\ndifficulty: easy\ntags: [dolce, no-bake]\ningredients:\n  - name: mascarpone\n    grams: 500\n  - name: savoiardi\n    grams: 300\n  - name: cocoa   # to taste\n",
-  "shop": "name: Pasticceria Cova\ncity: Milano\nseats: otto   # try 8\nopen: sì      # try true\nprovinces:\n  - MI\n  - NO          # Novara: a string\n",
+  "shop": "name: Pasticceria Cova\ncity: Milano\nseats: otto   # try 8\nopen: sì      # try true\nshipsTo:\n  - IT\n  - NO          # Norway: a string, not false\n",
   "post": "---\ntitle: Cannoli siciliani\ndate: 2026-12-22\ntags: [Sicilia, ricotta]\ndraft: false\n---\n# Cannoli siciliani\n\nCrisp shells, sweet ricotta, candied orange.\n",
-  "json": "provinces: [TV, NO]   # NO is Novara, not false\npanettone: 1.10       # a float here: no type\nscoops: 0x3\nbiscotti:\n",
+  "json": "shipsTo: [IT, NO]     # NO (Norway) is not false\npanettone: 1.10       # a float here: no type\nscoops: 0x3\nbiscotti:\n",
   "typo": "name: Tiramisù\ndifficutly: easy   # strict mode catches this\ntags: [dolce]\n",
   "dup": "name: Cova\nseats: 8\nseats: 12\n"}.toTable
 

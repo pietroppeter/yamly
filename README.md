@@ -51,7 +51,7 @@ nimble install https://github.com/pietroppeter/yammy
 
 ## What you get
 
-- **Typed parsing.** The field's type decides what a value is: `NO` (Novara) is a string for a string field,
+- **Typed parsing.** The field's type decides what a value is: `NO` (the Norway problem) is a string for a string field,
   `yes` is an error for a bool. Integers, floats, bool, enum, char, string, `Option`, `distinct`, `ref`,
   objects (also variants), tuples, `array`, `seq`, `set`, `HashSet`, `OrderedSet`, `Table`,
   `OrderedTable` and `JsonNode`.

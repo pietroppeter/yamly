@@ -5,4 +5,5 @@ for d in ["tabelline", "nimib", "fusion", "markdown", "parsetoml", "jsony", "zip
   switch("path", deps / d / "src")
 switch("path", thisDir() / ".." / "src")
 switch("path", thisDir() / "lib")
+switch("path", thisDir() / "review")   # the review mode, see review/README.md
 switch("hints", "off")

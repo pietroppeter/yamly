@@ -80,7 +80,7 @@ The type decides how a scalar is read.
 - `JsonNode`: any value; plain scalars resolved with the YAML 1.2 core schema (`no` is a string, `0x10` an int)
 
 So, from [the yaml document from hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell):
-`NO` (Norway, or Novara), `1.10`, `22:22` and `010` are what they look like when the field is a string.
+`NO` (Norway), `1.10`, `22:22` and `010` are what they look like when the field is a string.
 
 ## Left out on purpose
 
