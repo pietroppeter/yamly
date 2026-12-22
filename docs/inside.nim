@@ -76,7 +76,7 @@ points, so `è` is one column, not two. The snippet repeats the line with a care
 `$` makes the one-line message that `YamlError` carries.
 """
 
-nbSourceUpTo("src/yammy/parse.nim", "const bom")
+nbSourceUpTo("src/yammy/parse.nim", "proc frontMatterStart")
 
 nbText: """
 ### Finding front matter
@@ -145,7 +145,7 @@ nbText: """
 ### Quoted strings
 
 Double quotes have escapes (all of YAML's, `\x`, `\u` and `\U` included) and fold line breaks
-like plain scalars, except that an escaped line break joins lines without a space. `keep` stops
+like plain scalars, except that an escaped line break joins lines without a space. Two `\u` can be a surrogate pair, as in JSON. `keep` stops
 the folding from trimming spaces that came from an escape. Single quotes have one escape, `''`. An
 unterminated string is reported at its opening quote, where the mistake usually is. In block
 style, the lines of a quoted string must be indented more than its key or dash, and a `---` or
@@ -229,7 +229,7 @@ nbText: """
 the keys in a list while a mapping is small and in a hash table once it has more than 16, so a
 mapping of many keys is not quadratic. `inPath` and `withOwner` set state for the duration of a
 body and restore it after, so nested values see their own path and owner; `inPath` also stops
-collections nested more than `maxDepth` (500) levels, before the stack runs out.
+collections nested more than `maxDepth` (200) levels, before the stack runs out.
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "template parseFlowSeqImpl")
@@ -296,8 +296,9 @@ nbSourceUpTo("src/yammy/parse.nim", "template parseSetImpl")
 nbText: """
 ### Hash sets and tables
 
-A table's keys are parsed as strings first, then, for other key types, parsed again with their
-own hook in a small context of their own (`parseKeyAs`). A key twice is an error here too, even
+A table's keys are parsed as strings first, then, for other key types, read by their own
+hook in a small context of their own (`parseKeyAs`). That context is `raw`: the key's text is the
+value, not YAML to parse a second time, or the key `"a #b"` would become `a`. A key twice is an error here too, even
 when two spellings give the same key (`1` and `0x1` in a `Table[int, ...]`).
 """
 
@@ -310,6 +311,11 @@ nbText: """
 then the field that matches is parsed, once (a second key for the same field is an error, even
 spelled differently). An unknown key is skipped, or in strict mode it is an error listing the
 fields.
+
+`FieldsDone` remembers both kinds. When the discriminator of an object variant comes, `checkBranch`
+looks back: a key before it that belongs to a branch would lose its value, so it is an error. On
+Nimony it also prevents reading the bytes of one branch as another's type. The macros find the
+discriminator and the branches' fields in the type (Nim only).
 """
 
 nbSourceUpTo("src/yammy/parse.nim", "proc isNamed")
@@ -326,8 +332,7 @@ nbText: """
 ### Objects and object variants
 
 `newHook` sets defaults before the first key, `postHook` runs after the last one. An object
-variant on Nim needs macros: `discriminatorName` finds the discriminator in the type, and when its
-key comes, `newVariant` makes a new object of that branch (Nim doesn't let you change a
+variant on Nim needs the macros above: when the discriminator's key comes, `newVariant` makes a new object of that branch (Nim doesn't let you change a
 discriminator in place), copying the fields read so far. On Nimony a plain assignment does it.
 """
 
@@ -337,7 +342,7 @@ nbText: """
 ### ref
 """
 
-nbSourceUpTo("src/yammy/parse.nim", "proc isFloatLit")
+nbSourceUpTo("src/yammy/parse.nim", "type PlainKind*")
 
 nbText: """
 ### Values without a type
@@ -352,6 +357,8 @@ nbSourceUpTo("src/yammy/parse.nim", "proc fromYaml*[T](y: var YamlParseContext")
 
 nbText: """
 ### One document
+
+`checkChars` runs once a document is read: invalid UTF-8 and control characters are errors.
 
 `fromYaml` skips an optional `---`, parses the value, and then wants the end of the text (an
 optional `...` aside, with nothing but a comment after it on its line). Anything else is an error, and a second `---` points to `fromYamlDocs`.

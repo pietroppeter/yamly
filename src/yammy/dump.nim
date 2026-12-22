@@ -10,6 +10,7 @@ type
   YamlDumpContext* = object
     data*: string
     ind*: int
+    clipEnd: int ## where the last `|` block scalar ended
 
 template add*(y: var YamlDumpContext, s: string | char) = y.data.add s
 
@@ -38,11 +39,24 @@ const
   indicators = {'-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!',
     '|', '>', '\'', '"', '%', '@', '`'}
 
+proc escapeOf(s: string, i: int): tuple[len: int, text: string] =
+  ## the escape for the character at `s[i]` that some yaml parsers take for a line break, a byte
+  ## order mark or a control character (U+0080 to U+009F, U+2028, U+2029, U+FEFF). len 0: none
+  result = (len: 0, text: "")
+  if s[i] == '\xC2' and i + 1 < s.len and s[i + 1] in {'\x80'..'\x9F'}:
+    result = (len: 2, text: "\\x" & toHex(ord(s[i + 1]), 2))
+  elif s[i] == '\xE2' and i + 2 < s.len and s[i + 1] == '\x80' and s[i + 2] in {'\xA8', '\xA9'}:
+    result = (len: 3, text: (if s[i + 2] == '\xA8': "\\u2028" else: "\\u2029"))
+  elif s[i] == '\xEF' and i + 2 < s.len and s[i + 1] == '\xBB' and s[i + 2] == '\xBF':
+    result = (len: 3, text: "\\uFEFF")
+
 proc needsQuotes*(s: string): bool =
   ## true if string cannot be dumped as a plain scalar,
   ## either because it would not be valid yaml or because a yaml parser
   ## (1.1 or 1.2) could read it as something which is not a string
   if s.len == 0 or s[0] in indicators or s[0] in {' ', '\t'} or s[s.len - 1] in {' ', '\t', ':'}:
+    return true
+  if s.startsWith("..."): # the end of a document
     return true
   if s.toLowerAscii in reservedWords:
     return true
@@ -51,7 +65,7 @@ proc needsQuotes*(s: string): bool =
       s.len > 1 and s[0] == '+' and s[1] == '.':
     return true
   for i, c in s:
-    if c < ' ' or c == '\x7F':
+    if c < ' ' or c == '\x7F' or c > '\x7F' and s.escapeOf(i).len > 0:
       return true
     if c == ':' and i + 1 < s.len and s[i + 1] == ' ':
       return true
@@ -62,7 +76,17 @@ proc needsQuotes*(s: string): bool =
 proc dumpDoubleQuoted*(y: var YamlDumpContext, s: string) =
   ## dumps a double quoted string escaping as needed
   y.add '"'
-  for c in s:
+  var skip = 0
+  for i, c in s:
+    if skip > 0:
+      dec skip
+      continue
+    if c > '\x7F':
+      let esc = s.escapeOf(i)
+      if esc.len > 0:
+        y.add esc.text
+        skip = esc.len - 1
+        continue
     case c
     of '"': y.add "\\\""
     of '\\': y.add "\\\\"
@@ -77,9 +101,14 @@ proc dumpDoubleQuoted*(y: var YamlDumpContext, s: string) =
 
 proc canDumpLiteral(s: string): bool =
   ## true if a multi line string can be dumped as a literal block scalar
-  if '\n' notin s or s.strip(chars = {'\n'}).len == 0 or s.endsWith("\n\n") or
-      s[0] in {' ', '\t'}:
+  if '\n' notin s or s.strip(chars = {'\n'}).len == 0 or s.endsWith("\n\n"):
     return false
+  # the first line with text gives the indentation: it can't start with a space
+  if s.strip(trailing = false, chars = {'\n'})[0] in {' ', '\t'}:
+    return false
+  for i, c in s:
+    if c > '\x7F' and s.escapeOf(i).len > 0:
+      return false
   for line in s.split('\n'):
     if line.len > 0 and line.strip(chars = {' '}).len == 0:
       return false
@@ -98,6 +127,8 @@ proc dumpLiteral(y: var YamlDumpContext, s: string) =
     if line.len > 0:
       y.add ' '.repeat(ind)
       y.add line
+  if s.endsWith('\n'):
+    y.clipEnd = y.data.len
 
 proc dumpHook*(y: var YamlDumpContext, v: string) =
   ## dumps a string as plain, double quoted or literal block scalar
@@ -205,12 +236,28 @@ proc keyString*(s: string): string =
   ## a mapping key (quoted if needed) followed by ':'
   (if needsQuotes(s) or '\n' in s: quoted(s) else: s) & ':'
 
-proc keyString*[T](k: T): string =
-  ## a mapping key of another type than string (a table's)
-  when T is SomeNumber:
-    $k & ':'
-  else:
-    keyString($k)
+when defined(nimony):
+  proc keyString*[T](k: T): string =
+    ## a mapping key of another type than string (a table's)
+    when T is SomeNumber:
+      $k & ':'
+    else:
+      keyString($k)
+
+  proc keyString*[T: distinct](k: T): string =
+    ## a mapping key of a distinct type: as its base type
+    keyString(distinctBase(T)(k))
+else:
+  proc keyString*[T](k: T): string =
+    ## a mapping key of another type than string (a table's)
+    when T is SomeNumber:
+      $k & ':'
+    elif T is Option:
+      {.error: "yammy: an Option can't be the key of a table in yaml.".}
+    elif T is distinct: # (not an overload: Nim 1.6 finds it ambiguous)
+      keyString(distinctBase(T)(k))
+    else:
+      keyString($k)
 
 proc dumpHook*[T](y: var YamlDumpContext, a: openArray[T]) =
   y.dumpSeqImpl(a.len == 0, e, a):
@@ -363,9 +410,11 @@ else:
             y.dumpHook(e)
 
 proc toYaml*[T](v: T): string =
-  ## dumps a value to yaml
+  ## dumps a value to yaml. Strings must be UTF-8: yaml has no way to write other bytes
   var y = YamlDumpContext(data: "", ind: 0)
   y.dumpHook(v)
+  if y.clipEnd == y.data.len and y.data.len > 0:
+    y.data.add '\n' # the text ends with a newline: some parsers want to see it
   y.data
 
 when defined(release):

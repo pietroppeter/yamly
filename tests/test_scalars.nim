@@ -163,7 +163,7 @@ suite "dump scalars":
     check "\"hi\" \\".toYaml == "\"\\\"hi\\\" \\\\\""
 
   test "literal block strings":
-    check "a\nb\n".toYaml == "|\n  a\n  b"
+    check "a\nb\n".toYaml == "|\n  a\n  b\n"
     check "a\nb".toYaml == "|-\n  a\n  b"
     check "a\n\nb".toYaml == "|-\n  a\n\n  b"
     for s in ["a\nb\n", "a\nb", "a\n\n  b\n", "x\n\n"]:

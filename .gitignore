@@ -16,6 +16,8 @@ tests/corpus/yts/
 tests/corpus/yts-src/
 tests/corpus/nimyaml/
 tests/corpus/real/
+tests/corpus/node_modules/
+tests/corpus/package*.json
 bench/deps/
 bench/recipes.yaml
 bench/recipes.json

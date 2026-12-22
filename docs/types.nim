@@ -26,7 +26,7 @@ proc typesTable(): Tabella =
   type Row = tuple[nim, yaml, nimony: string]
   let rows: seq[Row] = @[
     ("`string`", "plain, `'single'`, `\"double\"`, `|` literal, `>` folded", "yes"),
-    ("`char`", "a string of one character", "yes"),
+    ("`char`", "a string of one ASCII character", "yes"),
     ("`bool`", "`true`, `false` (also `True`, `TRUE`…)", "yes"),
     ("integers", "`42`, `-7`, `0x2A`, `0o52`, `0b101010`, `1_000`", "yes"),
     ("floats", "`3.14`, `1e-3`, `.inf`, `-.inf`, `.nan`", "yes"),
@@ -121,7 +121,7 @@ Then it is double quoted. That is the case when:
 
 - it would not be valid plain YAML: it is empty, starts with an indicator
   (`- ? : , [ ] { } # & * ! | > ' " % @` and the backtick), starts or ends with a space, ends with
-  `:`, or has `: `, ` #` or a control character inside;
+  `:`, has `: `, ` #` or a control character inside, or starts with `...`;
 - some parser would read another type: the booleans and nulls of 1.1 and 1.2 in any case
   (`yes no on off y n true false null ~`), `.inf`, `.nan`, `<<`, `=`, and anything that starts
   like a number (`1.10`, `1:20`, which 1.1 reads as 80, `010`, `0x3`).

@@ -74,7 +74,8 @@ proc rule*(msg: string): string =
     "keys are scalars, on one line"
   elif "must be on one line" in msg or "Expected ':' after mapping key" in msg:
     "keys are scalars, on one line"
-  elif "found ':' indicator" in msg: "no empty keys"
+  elif "found ':' indicator" in msg or "Empty keys" in msg: "no empty keys"
+  elif "Merge keys" in msg: "no merge keys"
   elif "needs braces" in msg: "mappings in flow sequences need braces"
   elif "Tabs are not allowed" in msg: "no tabs as whitespace"
   elif "Duplicate key" in msg: "no duplicate keys"

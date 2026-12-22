@@ -128,7 +128,7 @@ block:
   fails(uint8, "256", "Integer out of range")
   fails(Db, "host: a\nhost: b", "Duplicate key 'host' (first at line 1)")
   fails(Db, "{port: 1, port: 2}", "Duplicate key 'port'")
-  fails(Nest, "{n: [".repeat(300), "nested deeper than 500 levels")
+  fails(Nest, "{n: [".repeat(120), "nested deeper than 200 levels")
   echo "errors"
 
 # errors as data: line, column (1-based, at the token), path, snippet
@@ -297,6 +297,68 @@ block:
   check("dump distinct", Grams(500).toYaml == "500")
   check("skipHook", Dessert(name: "babà", portions: 2).toYaml == "name: babà")
   echo "dump"
+
+# the edges: found by an adversarial review (2026-12-22)
+type
+  Pie = object
+    name: string
+    case shape: Shape
+    of round: diameter: int
+    of square: label: string
+  Shop = object
+    name: string
+    city: Option[string]
+    temp: float
+block:
+  # a branch's field before the discriminator would be lost (and on Nimony, read as another type)
+  fails(Pie, "diameter: 1818845556\nshape: square", "Key 'diameter' comes before 'shape'")
+  fails(Pie, "label: hello\nshape: square", "Key 'label' comes before 'shape'")
+  check("common field first", parses(Pie, "name: a\nshape: square\nlabel: b").label == "b")
+  check("same branch", parses(Pie, "diameter: 5\nshape: round").diameter == 5)
+  # a byte order mark is not part of the first key
+  check("bom", parses(Shop, "\xEF\xBB\xBFname: a\ncity: b").name == "a")
+  check("bom, column", validate("\xEF\xBB\xBFtemp: x", Shop).column == 7)
+  # text that starts with null
+  check("null island", parses(Shop, "city: Null Island").city == some("Null Island"))
+  check("null, two lines", parses(Shop, "city: null\n  island").city == some("null island"))
+  check("null", parses(Shop, "city: null # none").city.isNone)
+  check("null first key", parses(Table[string, int], "null island: 1").getOrDefault("null island") == 1)
+  check("null unknown", parses(Shop, "other: Null Island\nname: a").name == "a")
+  # escapes
+  check("surrogates", parses(string, "\"\\uD83D\\uDE00\"") == "😀")
+  check("x is a code point", parses(string, "\"\\xE8\"") == "è")
+  fails(string, "\"\\UFFFFFFFF\"", "not a Unicode character")
+  fails(string, "\"\\uD83D\"", "not a Unicode character")
+  check("escaped break", parses(string, "\"a\\\n\n  b\"") == "a\nb")
+  check("escaped break, one", parses(string, "\"a\\\n  b\"") == "ab")
+  # not yaml
+  fails(Shop, "name: a\t# b", "Tabs are not allowed")
+  fails(Shop, "name: ] a", "can't start with ']'")
+  fails(Shop, "name: , a", "can't start with ','")
+  fails(Shop, "name: |--\n  a", "after block scalar indicator")
+  fails(Shop, "name: |12\n  a", "after block scalar indicator")
+  fails(Shop, "\"name\":a", "Expected a space after the ':'")
+  check("json style", parses(Shop, "{\"name\":\"a\"}").name == "a")
+  fails(Shop, "name: a\x01b", "Invalid control character")
+  fails(Shop, "name: a\xFFb", "Invalid UTF-8")
+  fails(Shop, "<<: {name: x}", "Merge keys")
+  fails(Shop, ": x", "Empty keys")
+  # numbers
+  for bad in ["nan", "inf", "Infinity", "_1", "1_", "1__0", "0x10"]:
+    fails(Shop, "temp: " & bad, "Invalid float")
+  fails(Shop, "temp: 1e999", "Float out of range")
+  check("float", parses(Shop, "temp: 1_000.5").temp == 1000.5)
+  fails(int, "1_", "Invalid integer")
+  # table keys are read once
+  check("char keys", parses(Table[char, int], "\"'\": 1\n\"#\": 2\n\" \": 3").len == 3)
+  # what toYaml writes reads back
+  for s in ["...", "... a", "\n  x\ny", "null a", "~ a", "\xEF\xBB\xBFa", "a\u0085b", "a\u2028", "a\n", "😀"]:
+    check("round trip " & s, parses(string, s.toYaml) == s)
+    let t = Shop(name: s, city: some(s))
+    let back = parses(Shop, t.toYaml)
+    check("round trip in an object " & s, back.name == s and back.city == some(s))
+  check("last newline", "a\n".toYaml == "|\n  a\n")
+  echo "edges"
 
 if failures == 0:
   echo "ok"

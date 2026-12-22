@@ -6,7 +6,7 @@ suite "parse symbols":
     check "1".fromYaml(int) == 1
     check "3.14".fromYaml(float) == 3.14
     check "  -1".fromYaml(int) == -1
-    check "  \n  Inf".fromYaml(float) == Inf
+    check "  \n  .inf".fromYaml(float) == Inf
     check "  \n  # comment\n  0 # another".fromYaml(float) == 0.0
     check "1".fromYaml(int8) == 1.int8
     check "1".fromYaml(uint8) == 1.uint8

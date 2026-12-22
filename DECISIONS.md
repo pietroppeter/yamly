@@ -62,3 +62,11 @@ a rule of the dialect; it may never give a value other than the suite's JSON (or
 the real files), accept invalid YAML, or crash.
 *Why:* a subset is only safe if what it reads, it reads right; the suite found 7 wrong values
 and 23 kinds of invalid YAML yammy used to accept.
+
+### 12. What yammy can't keep is an error · proposed (2026-12-22)
+A field of an object variant before its discriminator, control characters, invalid UTF-8, merge keys
+in any form, `_` outside digits and numbers too big for a float are errors, in lenient mode too. The
+depth limit is 200. CI adds random documents compared with npm's `yaml`, and a check for anything
+slower than linear.
+*Why:* an adversarial review found values lost without a word, and a crash on Nimony from a field
+before its discriminator.

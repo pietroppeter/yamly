@@ -18,6 +18,7 @@ jobs:
         repo-token: ${{ secrets.GITHUB_TOKEN }}
     - run: nimble test -y
     - run: nimble test --mm:orc -y
+    - run: nimble test -d:release -y   # other checks and pragmas than a debug build
     # the JavaScript backend, on node (one OS is enough; Nim 2 only: with Nim 1.6,
     # BiggestUInt is 32 bits on JS)
     - if: runner.os == 'Linux' && matrix.nim == 'stable'
@@ -37,6 +38,10 @@ jobs:
     - run: sh tests/corpus/fetch.sh
     - run: nim r -d:release -p:src tests/corpus/yts.nim tests/corpus/yts tests/corpus/yts-src/src
     - run: nim r -d:release -p:src -d:nimyaml -p:tests/corpus/nimyaml tests/corpus/real.nim tests/corpus/real
+    # nothing slower than linear, and random documents compared with npm's yaml
+    - run: nim r -d:release -p:src tests/corpus/linear.nim
+    - run: npm install --prefix tests/corpus --no-save yaml@2.9.1
+    - run: nim js -d:nodejs -d:release -r -p:src tests/corpus/random.nim
 
   nimony:
     # the part of the tests that runs on both compilers (tests/tboth.nim), on Nimony,

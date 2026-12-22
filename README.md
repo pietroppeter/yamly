@@ -5,7 +5,7 @@
 Your types are the schema, and the YAML from hell is an error, not a surprise.
 yammy parses a small, friendly dialect of YAML straight into Nim types, the way
 [jsony](https://github.com/treeform/jsony) does for JSON (it started as a port of jsony).
-No dependencies, about 1.5k lines, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it also compiles with
+No dependencies, about 2,300 lines with comments, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it also compiles with
 [Nimony](#nimony).
 
 📚 Docs, with a live checker: **https://pietroppeter.github.io/yammy/**
@@ -56,7 +56,7 @@ nimble install https://github.com/pietroppeter/yammy
   objects (also variants), tuples, `array`, `seq`, `set`, `HashSet`, `OrderedSet`, `Table`,
   `OrderedTable` and `JsonNode`.
 - **The dialect, written down** in [DIALECT.md](DIALECT.md): block and flow style, every string style,
-  comments. No anchors, aliases, tags or multiple documents: that is a feature.
+  comments. No anchors, aliases or tags: that is a feature.
 - **Strictness that can't be argued with.** A key twice in a mapping is always an error.
   With `strict = true`, an unknown key is an error too, with a suggestion:
   ```nim
@@ -81,8 +81,8 @@ nimble install https://github.com/pietroppeter/yammy
   (`"no"`, `"1.10"`, `"y"`) is quoted, so it reads back the same everywhere.
 - **Hooks, as in jsony**: `newHook` (defaults), `renameHook`, `postHook`, or a whole `parseHook`;
   `skipHook` and `dumpHook` for dumping.
-- **Checked against real YAML.** CI runs the official YAML test suite (402 cases) and 491 real
-  files: yammy refuses some valid YAML, always for a rule of the dialect, but never reads a value
+- **Checked against real YAML.** CI runs the official YAML test suite (402 cases), 491 real
+  files and 100,000 random documents: yammy refuses some valid YAML, always for a rule of the dialect, but never reads a value
   wrong, never accepts invalid YAML, and never crashes.
 - **Not slow by accident.** Into types, about as fast as std/json reads the same data as JSON,
   faster than NimYAML and openparser, and 15 to 1500 times faster than Python's YAML libraries;
