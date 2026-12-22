@@ -27,7 +27,7 @@ nbText: """
 ## Install
 
 ```text
-nimble install https://github.com/pietroppeter/yammy
+nimble install yammy
 ```
 
 ## A tour

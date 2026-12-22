@@ -46,7 +46,7 @@ echo tiramisu.toYaml
 ## Install
 
 ```sh
-nimble install https://github.com/pietroppeter/yammy
+nimble install yammy
 ```
 
 ## What you get
@@ -98,12 +98,14 @@ nimble install https://github.com/pietroppeter/yammy
 | `yes` into a bool | error | error | `true` | error |
 | duplicate keys | error | error | last wins | error |
 | unknown keys | skipped, or error (strict) | error | skipped | error |
+| several documents | yes | yes | no API for it | |
 | front matter | yes | no | yes | no |
 | dependencies | none | none | several | |
 | Nim | ≥ 1.6 (JS: ≥ 2), Nimony | ≥ 2.0 | ≥ 2.2.10 | |
 
-The whole landscape of YAML in Nim (December 2026) is in
-[this explainer](https://pietroppeter.github.io/claude-artifacts/yamly/).
+Nine documents read by the three Nim libraries, and their errors for the same mistakes:
+[Compared](https://pietroppeter.github.io/yammy/compared.html). The whole landscape of YAML in Nim
+(December 2026) is in [this explainer](https://pietroppeter.github.io/claude-artifacts/yamly/).
 
 ## Nimony
 
