@@ -8,13 +8,13 @@ import yammy
 
 type
   Difficulty = enum easy, medium, hard
+  Unit = enum pieces, g, spoons, cups
   Ingredient = object
     name: string
-    grams: Option[int]
+    qty: Option[int]      # left out: to taste
+    unit: Unit            # left out: pieces
   Recipe = object
     name: string
-    origin: string
-    rest: string
     difficulty: Difficulty
     tags: seq[string]
     ingredients: seq[Ingredient]
@@ -51,7 +51,7 @@ proc check(kind, src: string, strict: bool): (bool, string) =
   if e.msg.len > 0: (false, $e) else: (true, shown)
 
 const samples = {
-  "recipe": "name: Tiramisù\norigin: Italy\nrest: 6:00        # a string: \"6:00\"\ndifficulty: easy\ntags: [dessert, no-bake]\ningredients:\n  - name: mascarpone\n    grams: 500\n  - name: ladyfingers\n    grams: 300\n  - name: cocoa   # to taste\n",
+  "recipe": "name: Tiramisù\ndifficulty: easy\ntags: [dessert, no-bake]\ningredients:\n  - {name: mascarpone, qty: 500, unit: g}\n  - {name: eggs, qty: 5}\n  - {name: sugar, qty: 5, unit: spoons}\n  - {name: coffee, qty: 3, unit: cups}\n  # pavesini, or savoiardi (the eternal debate), or ladyfingers abroad\n  - {name: pavesini, qty: 300, unit: g}\n  - {name: cocoa}\n",
   "shop": "name: Corner Bakery\ncity: Milan\nseats: eight  # try 8\nopen: yes     # try true\nshipsTo:\n  - IT\n  - NO          # Norway: a string, not false\n",
   "post": "---\ntitle: Cannoli\ndate: 2026-12-22\ntags: [Sicily, ricotta]\ndraft: false\n---\n# Cannoli\n\nCrisp shells, sweet ricotta, candied orange.\n",
   "json": "shipsTo: [IT, NO]     # NO (Norway) is not false\npanettone: 1.10       # a float here: no type\nscoops: 0x3\nbiscotti:\n",
