@@ -187,7 +187,7 @@ suite "parse flow style":
 suite "parse JsonNode":
   test "scalars":
     check "1".fromYaml(JsonNode) == %1
-    check "-0x10".fromYaml(JsonNode) == %(-16)
+    check "-0x10".fromYaml(JsonNode) == %"-0x10"
     check "1.5".fromYaml(JsonNode) == %1.5
     check "1e3".fromYaml(JsonNode) == %1000.0
     check "true".fromYaml(JsonNode) == %true
@@ -252,7 +252,7 @@ nums: []"""
 
   test "multi line strings in containers":
     let o = Obj(a: 1, b: "line 1\nline 2\n")
-    check o.toYaml == "a: 1\nb: |\n  line 1\n  line 2"
+    check o.toYaml == "a: 1\nb: |\n  line 1\n  line 2\n"
     check o.toYaml.fromYaml(Obj) == o
     check @["x\ny"].toYaml == "- |-\n  x\n  y"
     check @["x\ny"].toYaml.fromYaml(seq[string]) == @["x\ny"]

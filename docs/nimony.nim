@@ -136,20 +136,22 @@ nbSourceDecl("src/yammy/parse.nim", "proc isNamed[T: tuple]")
 nbText: """
 ## Object variants, without macros
 
-On Nim, yammy reads an object variant with three small macros: one finds the discriminator's name
+On Nim, yammy reads an object variant with a few small macros: one finds the discriminator's name
 in the type (`getTypeImpl`), one makes a new object of the right branch (`T(kind: value)`), one
 reads the field. Nimony's macros can't read a type yet, so none of this compiles there.
 
 It turns out Nimony doesn't need it. It lets you assign the discriminator of an object variant
 like any other field, and then `fieldPairs` walks the fields of the new branch. So the plain field
 loop already works: the key `shape` sets the discriminator, and the keys after it find the fields
-of that branch.
+of that branch. One catch: the bytes of the old branch stay where they are, so `parseFields` clears
+the new fields before anything can read an int as a string.
 """
 
 nbSourceDecl("src/yammy/parse.nim", "proc parseHook*[T: object](y: var YamlParseContext, v: var T) =")
 
 nbText: """
-The rule is the same on both compilers: the discriminator comes before the fields of its branch.
+The rule is the same on both compilers: the discriminator comes before the fields of its branch, and
+a key that comes too early is an error.
 A field of another branch is an unknown key (an error in strict mode, which lists the fields of
 the branch that was chosen). For comparison, the Nim side:
 """

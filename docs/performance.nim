@@ -158,8 +158,9 @@ proc scalingTable(): Tabella =
 nbTable scalingTable()
 
 nbText: """
-Collections can nest 500 levels deep: deeper is an error, not a stack overflow (on JavaScript the
-stack runs out a little after 700).
+Collections can nest 200 levels deep: deeper is an error, not a stack overflow (nor the limit of 2000
+calls of Nim's debug builds). CI fails if 8 times the input takes much more than 8 times as long
+(`tests/corpus/linear.nim`).
 
 ## Run it yourself
 """
