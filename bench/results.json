@@ -1,6 +1,6 @@
 {
  "date": "2026-12-22",
- "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
  "nim": "Nim Compiler Version 2.2.4 [Linux: amd64]",
  "python": "3.13.18",
  "pyyaml": "6.0.3",
@@ -10,225 +10,225 @@
    "lib": "yammy",
    "input": "recipes",
    "kind": "typed",
-   "ms": 10.601,
-   "mbs": 60.57410721013753,
-   "runs": 93
+   "ms": 14.038,
+   "mbs": 45.743418616232226,
+   "runs": 67
   },
   {
    "lib": "NimYAML",
    "input": "recipes",
    "kind": "typed",
-   "ms": 25.158,
-   "mbs": 25.524529395606486,
-   "runs": 40
+   "ms": 24.744,
+   "mbs": 25.951588689567895,
+   "runs": 39
   },
   {
    "lib": "openparser",
    "input": "recipes",
    "kind": "typed",
-   "ms": 14.966,
-   "mbs": 42.90699656118321,
-   "runs": 67
+   "ms": 8.8,
+   "mbs": 72.97114892439409,
+   "runs": 113
   },
   {
    "lib": "std/json + to",
    "input": "recipes",
    "kind": "typed",
-   "ms": 11.885,
-   "mbs": 49.85746737533525,
-   "runs": 85
+   "ms": 19.259,
+   "mbs": 30.767744937736087,
+   "runs": 56
   },
   {
    "lib": "yammy",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 19.564,
-   "mbs": 32.822843515368426,
-   "runs": 50
+   "ms": 25.599,
+   "mbs": 25.08481231824165,
+   "runs": 39
   },
   {
    "lib": "NimYAML",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 26.753,
-   "mbs": 24.002770176603295,
-   "runs": 36
+   "ms": 31.323,
+   "mbs": 20.50078570171018,
+   "runs": 31
   },
   {
    "lib": "openparser",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 1220.889,
-   "mbs": 0.5259660055374961,
-   "runs": 5
+   "ms": 38.429,
+   "mbs": 16.70993547931687,
+   "runs": 26
   },
   {
    "lib": "std/json",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 14.934,
-   "mbs": 39.6783179158872,
+   "ms": 14.935,
+   "mbs": 39.67566118218007,
    "runs": 68
   },
   {
    "lib": "yammy",
    "input": "languages",
    "kind": "untyped",
-   "ms": 7.441,
-   "mbs": 22.024609135485612,
-   "runs": 137
+   "ms": 5.08,
+   "mbs": 32.26084971991111,
+   "runs": 190
   },
   {
    "lib": "NimYAML",
    "input": "languages",
    "kind": "untyped",
-   "ms": 9.362,
-   "mbs": 17.50535319132113,
-   "runs": 109
+   "ms": 6.548,
+   "mbs": 25.028270705123465,
+   "runs": 149
   },
   {
    "lib": "openparser",
    "input": "languages",
    "kind": "untyped",
-   "ms": 108.205,
-   "mbs": 1.5145798861156918,
-   "runs": 10
+   "ms": 4.579,
+   "mbs": 35.79059108476708,
+   "runs": 200
   },
   {
    "lib": "yammy",
    "input": "recipes",
    "kind": "dump",
-   "ms": 6.46,
-   "mbs": 99.40342268338514,
-   "runs": 149
+   "ms": 7.948,
+   "mbs": 80.79342105368244,
+   "runs": 107
   },
   {
    "lib": "NimYAML",
    "input": "recipes",
    "kind": "dump",
-   "ms": 25.266,
-   "mbs": 25.415424306762766,
-   "runs": 38
+   "ms": 48.223,
+   "mbs": 13.316179220178503,
+   "runs": 24
   },
   {
    "lib": "std/json",
    "input": "recipes",
    "kind": "dump",
-   "ms": 6.85,
-   "mbs": 86.5045255118043,
-   "runs": 138
+   "ms": 14.62,
+   "mbs": 40.53050613925167,
+   "runs": 69
   },
   {
    "lib": "PyYAML (C)",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 297.95799799990164,
-   "mbs": 2.1551564812664634,
+   "ms": 326.1664339999584,
+   "mbs": 1.9687682225901575,
    "runs": 4
   },
   {
    "lib": "PyYAML (Python)",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 1892.5173709999399,
-   "mbs": 0.33930790827847485,
+   "ms": 2092.654659999994,
+   "mbs": 0.306857181363441,
    "runs": 3
   },
   {
    "lib": "ruamel.yaml",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 3248.749869000221,
-   "mbs": 0.19765944945841082,
+   "ms": 3723.1730440000206,
+   "mbs": 0.17247280825947675,
    "runs": 3
   },
   {
    "lib": "json (Python)",
    "input": "recipes",
    "kind": "untyped",
-   "ms": 10.58567299992319,
-   "mbs": 55.97716836333023,
-   "runs": 98
+   "ms": 13.27728399999728,
+   "mbs": 44.629308204598225,
+   "runs": 76
   },
   {
    "lib": "strictyaml",
    "input": "recipes",
    "kind": "typed",
-   "ms": 16188.490486999854,
-   "mbs": 0.03966683064429896,
+   "ms": 20614.720883000016,
+   "mbs": 0.031149881396852454,
    "runs": 3
   },
   {
    "lib": "PyYAML (C)",
    "input": "languages",
    "kind": "untyped",
-   "ms": 79.5943560001433,
-   "mbs": 2.05900424116571,
+   "ms": 94.28944400002592,
+   "mbs": 1.738106723559674,
    "runs": 4
   },
   {
    "lib": "PyYAML (Python)",
    "input": "languages",
    "kind": "untyped",
-   "ms": 387.56845999978395,
-   "mbs": 0.422854626966394,
+   "ms": 480.02902599995423,
+   "mbs": 0.3414066810559161,
    "runs": 3
   },
   {
    "lib": "ruamel.yaml",
    "input": "languages",
    "kind": "untyped",
-   "ms": 732.2846820002269,
-   "mbs": 0.2237997333625745,
+   "ms": 685.669541999971,
+   "mbs": 0.23901472435121723,
    "runs": 3
   },
   {
    "lib": "PyYAML (C)",
    "input": "recipes",
    "kind": "dump",
-   "ms": 284.23903399993833,
-   "mbs": 2.259176375243406,
+   "ms": 259.3332934999921,
+   "mbs": 2.4761421947340034,
    "runs": 4
   },
   {
    "lib": "json (Python)",
    "input": "recipes",
    "kind": "dump",
-   "ms": 9.376463000080548,
-   "mbs": 63.19611134291993,
-   "runs": 107
+   "ms": 6.7094139999994695,
+   "mbs": 88.31710187445672,
+   "runs": 149
   }
  ],
  "scaling": [
   {
    "scaling": "one-line flow sequence",
-   "ms10k": 1.698,
-   "ms40k": 4.785,
-   "ratio": 2.8180212014134276
+   "ms10k": 1.142,
+   "ms40k": 4.915,
+   "ratio": 4.303852889667251
   },
   {
    "scaling": "mapping with many keys",
-   "ms10k": 4.446,
-   "ms40k": 15.886,
-   "ratio": 3.573099415204678
+   "ms10k": 3.868,
+   "ms40k": 20.224,
+   "ratio": 5.228541882109617
   },
   {
    "scaling": "block sequence",
-   "ms10k": 1.187,
-   "ms40k": 4.981,
-   "ratio": 4.196293176074136
+   "ms10k": 1.391,
+   "ms40k": 5.933,
+   "ratio": 4.265276779295471
   },
   {
    "scaling": "several documents",
-   "ms10k": 7.148,
-   "ms40k": 37.285,
-   "ratio": 5.216144376049244
+   "ms10k": 8.794,
+   "ms40k": 38.43,
+   "ratio": 4.370025017057084
   },
   {
    "scaling": "multi-line string",
-   "ms10k": 0.601,
-   "ms40k": 2.614,
-   "ratio": 4.349417637271214
+   "ms10k": 0.793,
+   "ms40k": 3.544,
+   "ratio": 4.469104665825977
   }
  ]
 }

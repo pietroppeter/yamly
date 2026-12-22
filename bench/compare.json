@@ -203,7 +203,7 @@
         },
         "openparser": {
           "ok": false,
-          "text": "invalid integer:"
+          "text": "invalid integer: ["
         }
       }
     }

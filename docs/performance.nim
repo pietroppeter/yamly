@@ -36,10 +36,12 @@ let
   yu = ms("yammy", "recipes", "untyped")
   pyc = ms("PyYAML (C)", "recipes", "untyped")
   sy = ms("strictyaml", "recipes", "typed")
+  ot = ms("openparser", "recipes", "typed")
 
 nbTldr(&"""
 - Reading 657 KB of YAML into Nim types takes yammy {int(round(yt))} ms: about as fast as std/json reads
-  the same data as JSON, and faster than NimYAML and openparser.
+  the same data as JSON, and faster than NimYAML. openparser, since 0.4.11, is faster still
+  ({int(round(ot))} ms).
 - Python's PyYAML with its C loader takes {int(round(pyc))} ms for the same file ({times(pyc / yu)} yammy's
   time for the same untyped result), and strictyaml, the closest to yammy in spirit,
   {int(round(sy / 1000))} seconds.
@@ -92,8 +94,10 @@ nbTable table("recipes", "typed", [("yammy", "Nim"), ("std/json + to", "Nim (JSO
   ("openparser", "Nim"), ("NimYAML", "Nim"), ("strictyaml", "Python")])
 
 nbText: """
-yammy is the fastest here because it has nothing in between: no tokens, no events, no tree. The
-`parseHook` of each type reads its own text.
+yammy has nothing in between: no tokens, no events, no tree. The `parseHook` of each type reads
+its own text. openparser does have tokens, and since 0.4.11 it is faster anyway: its author
+reworked the lexer after seeing these benchmarks (each token lexed once, fewer string copies,
+token objects reused). yammy has not been tuned for speed yet.
 
 ## Without types
 
@@ -105,10 +109,12 @@ nbTable table("recipes", "untyped", [("yammy", "Nim"), ("std/json", "Nim (JSON)"
   ("NimYAML", "Nim"), ("openparser", "Nim"), ("PyYAML (C)", "Python + C"),
   ("PyYAML (Python)", "Python"), ("ruamel.yaml", "Python"), ("json (Python)", "Python + C (JSON)")])
 
-nbNote(nkSour, """
-openparser is fast into types but slow into its own tree, and the time grows with the square of
-the length of a sequence (5,000 lines of recipes take 41 ms, 10,000 take 139 ms, 20,000 take
-528 ms). The same kind of accident yammy had on long flow lines, before this page existed.
+nbNote(nkIdea, """
+openparser 0.4.10 was slow into its own tree: the time grew with the square of the length of a
+sequence (5,000 lines of recipes took 41 ms, 10,000 took 139 ms, 20,000 took 528 ms), and these
+recipes took 1.2 seconds. Its author fixed it in 0.4.11, after this page showed it: now 5,000,
+10,000 and 20,000 lines take 9, 13 and 22 ms. The same kind of accident yammy had on long flow
+lines, before this page existed.
 """)
 
 nbText: """
@@ -172,7 +178,7 @@ sh bench/run.sh      # fetches the libraries (pinned), runs both benchmarks, wri
 
 These numbers: {bench["date"].getStr}, {bench["cpu"].getStr} (one core), {bench["nim"].getStr},
 `-d:release -d:danger`; Python {bench["python"].getStr}, PyYAML {bench["pyyaml"].getStr} (with
-libyaml), ruamel.yaml {bench["ruamel"].getStr}. NimYAML 2.3.0 and openparser 0.4.10, at the
+libyaml), ruamel.yaml {bench["ruamel"].getStr}. NimYAML 2.3.0 and openparser 0.4.11, at the
 commits in `bench/run.sh` and `tests/corpus/fetch.sh`. The benchmarks are not run by CI: they take
 about a minute, mostly in Python.
 """)
