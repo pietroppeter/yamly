@@ -21,8 +21,9 @@ nbTocHere
 nbText: """
 ## Reading it
 
-`fromFrontMatter` parses the YAML between a first line `---` and the next line `---` (or `...`).
-Pass a `body` to also get what follows:
+`splitFrontMatter` parses the YAML between a first line `---` and the next line `---` (or `...`),
+and returns it with the body, what follows. The result is a named tuple: unpack it, or use
+`.meta` and `.body`. `fromFrontMatter` gives only the metadata.
 """
 
 nbCode:
@@ -46,10 +47,10 @@ nbCode:
   Crisp shells, sweet ricotta, candied orange.
   """.dedent    # front matter starts at the first column
 
-  var body = ""
-  let post = md.fromFrontMatter(Post, body)
+  let (post, body) = md.splitFrontMatter(Post)
   echo post
   echo body.splitLines[0]
+  echo md.fromFrontMatter(Post).title
 
 nbText: """
 ## Errors point at the file
@@ -82,18 +83,19 @@ type's default value (with `newHook`, if the type has one), and the whole file a
 
 nbCode:
   let plain = "# Biscotti\n\nNo metadata, just almonds.\n"
-  echo plain.fromFrontMatter(Post, body)
-  echo body == plain
+  let doc = plain.splitFrontMatter(Post)
+  echo doc.meta
+  echo doc.body == plain
 
 nbText: """
-To require front matter, check first with `splitFrontMatter`, which only splits (it does not
-parse) and returns `false` when there is none:
+To require front matter, check first with the untyped `splitFrontMatter(s, yaml, body)`, which
+only splits (it does not parse) and returns `false` when there is none:
 """
 
 nbCode:
-  var yaml = ""
-  echo splitFrontMatter(md, yaml, body), " ", yaml.splitLines.len - 1, " lines of YAML"
-  echo splitFrontMatter(plain, yaml, body)
+  var yaml, rest = ""
+  echo splitFrontMatter(md, yaml, rest), " ", yaml.splitLines.len - 1, " lines of YAML"
+  echo splitFrontMatter(plain, yaml, rest)
 
 nbText: """
 ## Strict, or not
@@ -105,7 +107,7 @@ typos:
 
 nbCode:
   var e = YamlIssue()
-  discard "---\ntitle: Biscotti\ntgas: [almonds]\n---\n".fromFrontMatter(Post, body, e, strict = true)
+  discard "---\ntitle: Biscotti\ntgas: [almonds]\n---\n".splitFrontMatter(Post, e, strict = true)
   echo e
 
 nbText: """
@@ -115,7 +117,8 @@ nbText: """
   spaces are fine). Anything else first means no front matter.
 - It ends at the next line that is `---` or `...`. The body starts on the line after.
 - Between them, the [dialect](dialect.html) as usual: one document, typed.
-- Never raising: `fromFrontMatter(s, T, err)` and `fromFrontMatter(s, T, body, err)`.
+- Never raising: `fromFrontMatter(s, T, err)` and `splitFrontMatter(s, T, err)` (on error, the
+  default value and an empty body).
 
 Try it with the *Markdown post* type on the [home page](index.html#try-it).
 """

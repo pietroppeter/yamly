@@ -77,7 +77,7 @@ nbCode:
   echo text == ""
 
 nbText: """
-`fromFrontMatter` has the same overload with `err`. These calls never raise, on Nim, on the
+`fromFrontMatter` and `splitFrontMatter` have the same overload with `err`. These calls never raise, on Nim, on the
 JavaScript backend and on Nimony (where `fromYaml(s, T)` raises a bare `ValueError`, without the
 issue: Nimony's errors are codes, not objects).
 

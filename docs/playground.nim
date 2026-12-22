@@ -42,8 +42,7 @@ proc check(kind, src: string, strict: bool): (bool, string) =
     let v = src.fromYaml(Shop, e, strict)
     shown = v.toYaml
   of "post":
-    var body = ""
-    let v = src.fromFrontMatter(Post, body, e, strict)
+    let (v, body) = src.splitFrontMatter(Post, e, strict)
     shown = v.toYaml & "\n# and the body (" & $body.splitLines.len & " lines) starts with:\n# " &
       body.strip.splitLines[0]
   else:
