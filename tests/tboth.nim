@@ -43,6 +43,8 @@ type
     grid: array[3, int]
     flags: set[Color]
     next: ref Db
+  Nest = object
+    n: seq[Nest]
   Doc = object
     text: string
     folded: string
@@ -126,6 +128,7 @@ block:
   fails(uint8, "256", "Integer out of range")
   fails(Db, "host: a\nhost: b", "Duplicate key 'host' (first at line 1)")
   fails(Db, "{port: 1, port: 2}", "Duplicate key 'port'")
+  fails(Nest, "{n: [".repeat(300), "nested deeper than 500 levels")
   echo "errors"
 
 # errors as data: line, column (1-based, at the token), path, snippet

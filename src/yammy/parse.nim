@@ -217,8 +217,9 @@ proc eatLine(y: var YamlParseContext) =
     inc y
 
 proc eatSpaceAndComments*(y: var YamlParseContext): int =
-  ## eats away space, newlines and comments and returns the column of what follows
+  ## eats away space, newlines and comments and returns how much it has eaten
   ## it does NOT change y's indentation
+  let idx = y.idx
   while y.hasChar:
     case y.ch
     of ' ', '\n', '\r':
@@ -232,11 +233,11 @@ proc eatSpaceAndComments*(y: var YamlParseContext): int =
         inc y
     else:
       break
-  y.col
+  y.idx - idx
 
 proc isDocMarker*(y: YamlParseContext): bool =
   ## true if at a document start (`---`) or end (`...`) marker
-  y.col == 0 and y.idx + 2 < y.data.len and
+  (y.idx == 0 or y.data[y.idx - 1] in {'\n', '\r'}) and y.idx + 2 < y.data.len and
     y.data[y.idx .. y.idx + 2] in ["---", "..."] and
     y.peek(3) in {' ', '\t', '\n', '\r', '\0'}
 
@@ -753,17 +754,21 @@ proc foundText*(y: YamlParseContext): string =
   while result.len > 0 and result[result.len - 1] == ' ':
     result.setLen(result.len - 1)
 
-proc checkKey(y: var YamlParseContext, seen: var seq[string], seenAt: var seq[int], key: string) =
-  ## a key can appear only once in a mapping (to be called right after parseKey)
-  for i in 0 ..< seen.len:
-    if seen[i] == key:
-      y.errorTok("Duplicate key '" & key & "' (first at line " &
-        $issueAt(y.data, seenAt[i], "").line & ").")
-  seen.add key
-  seenAt.add y.tok
+proc checkKey(y: var YamlParseContext, seen: var Table[string, int], key: string) =
+  ## a key can appear only once in a mapping (to be called right after parseKey).
+  ## `seen` has the offset of every key of the mapping so far.
+  if key in seen:
+    y.errorTok("Duplicate key '" & key & "' (first at line " &
+      $issueAt(y.data, seen.getOrDefault(key), "").line & ").")
+  seen[key] = y.tok
+
+const maxDepth* = 500
+  ## how deep collections can nest: deeper is an error, not a stack overflow
 
 template inPath(y: var YamlParseContext, step: string, body: untyped) =
   ## runs body with `step` (a key or `[i]`) added to the path
+  if y.path.len >= maxDepth:
+    y.error("Collections nested deeper than " & $maxDepth & " levels.")
   y.path.add step
   body
   y.path.setLen(y.path.len - 1)
@@ -833,9 +838,7 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
   let start = y.idx
   inc y
   inc y.flow
-  var
-    seen: seq[string] = @[]
-    seenAt: seq[int] = @[]
+  var seen = initTable[string, int]()
   while true:
     y.flowSpace
     if not y.hasChar:
@@ -846,7 +849,7 @@ template parseFlowMapImpl*(y: var YamlParseContext, key: untyped, body: untyped)
     if y.ch == ',':
       y.error("Expected a key before ','.")
     let key = y.parseKey
-    y.checkKey(seen, seenAt, key)
+    y.checkKey(seen, key)
     y.inPath(key):
       body
     y.flowSpace
@@ -913,12 +916,10 @@ template parseMapImpl*(y: var YamlParseContext, key: untyped, body: untyped) =
     if not y.atLineStart and y.owner == ownerTop:
       y.error("A block mapping cannot start on the '---' line.")
     let c = y.col
-    var
-      seen: seq[string] = @[]
-      seenAt: seq[int] = @[]
+    var seen = initTable[string, int]()
     while true:
       let key = y.parseKey
-      y.checkKey(seen, seenAt, key)
+      y.checkKey(seen, key)
       y.withOwner(c, ownerKey):
         y.inPath(key):
           body
