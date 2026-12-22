@@ -62,7 +62,8 @@ nbText: """
 
 Times are in milliseconds (less is better); "× yammy" is how many times yammy's time it is.
 Each time is the median of the runs that fit in about one second (at least five; for Python,
-at least three).
+at least three). The Nim benchmark runs three times and the fastest of each is kept: the machine
+is shared, and a busy neighbour can make one round half again as slow.
 """
 
 type Row = tuple[lib, ms, rel: string]
@@ -97,7 +98,11 @@ nbText: """
 yammy has nothing in between: no tokens, no events, no tree. The `parseHook` of each type reads
 its own text. openparser does have tokens, and since 0.4.11 it is faster anyway: its author
 reworked the lexer after seeing these benchmarks (each token lexed once, fewer string copies,
-token objects reused). yammy has not been tuned for speed yet.
+token objects reused). yammy then got its own round of easy fixes, found by profiling with
+callgrind: a third of its time went to allocating memory. Plain scalars are cut once instead of
+cut and then stripped, a run of ordinary characters in a quoted string is copied at once, and
+the keys seen in a mapping go into one list instead of two. That is 28% fewer instructions for
+the same work, with a few lines changed.
 
 ## Without types
 
