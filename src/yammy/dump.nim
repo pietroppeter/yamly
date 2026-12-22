@@ -236,18 +236,28 @@ proc keyString*(s: string): string =
   ## a mapping key (quoted if needed) followed by ':'
   (if needsQuotes(s) or '\n' in s: quoted(s) else: s) & ':'
 
-proc keyString*[T](k: T): string =
-  ## a mapping key of another type than string (a table's)
-  when T is SomeNumber:
-    $k & ':'
-  elif T is Option:
-    {.error: "yammy: an Option can't be the key of a table in yaml.".}
-  else:
-    keyString($k)
+when defined(nimony):
+  proc keyString*[T](k: T): string =
+    ## a mapping key of another type than string (a table's)
+    when T is SomeNumber:
+      $k & ':'
+    else:
+      keyString($k)
 
-proc keyString*[T: distinct](k: T): string =
-  ## a mapping key of a distinct type: as its base type
-  keyString(distinctBase(T)(k))
+  proc keyString*[T: distinct](k: T): string =
+    ## a mapping key of a distinct type: as its base type
+    keyString(distinctBase(T)(k))
+else:
+  proc keyString*[T](k: T): string =
+    ## a mapping key of another type than string (a table's)
+    when T is SomeNumber:
+      $k & ':'
+    elif T is Option:
+      {.error: "yammy: an Option can't be the key of a table in yaml.".}
+    elif T is distinct: # (not an overload: Nim 1.6 finds it ambiguous)
+      keyString(distinctBase(T)(k))
+    else:
+      keyString($k)
 
 proc dumpHook*[T](y: var YamlDumpContext, a: openArray[T]) =
   y.dumpSeqImpl(a.len == 0, e, a):
