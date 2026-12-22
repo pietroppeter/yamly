@@ -1,0 +1,211 @@
+{
+  "cases": [
+    {
+      "id": "norway",
+      "what": "The Norway problem: `NO` and `1.10` into strings",
+      "doc": "name: NO\ncode: 1.10\nseats: 8\nopen: false\nshipsTo: [IT, NO]\n",
+      "results": {
+        "yammy": {
+          "ok": true,
+          "text": "name \"NO\", code \"1.10\", shipsTo @[\"IT\", \"NO\"]"
+        },
+        "NimYAML": {
+          "ok": true,
+          "text": "name \"NO\", code \"1.10\", shipsTo @[\"IT\", \"NO\"]"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "name \"NO\", code \"1.10\", shipsTo @[\"IT\", \"NO\"]"
+        }
+      }
+    },
+    {
+      "id": "yes",
+      "what": "`yes` into a bool",
+      "doc": "name: Corner Bakery\ncode: x\nseats: 8\nopen: yes\nshipsTo: []\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 4, column 7, at open: Invalid bool (expected true or false): yes\n 4 | open: yes\n   |       ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "Cannot construct to bool: \"yes\"\nshipsTo: []"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "open true"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "what": "A misspelled key (`nmae`)",
+      "doc": "name: Corner Bakery\ncode: x\nseats: 8\nopen: false\nshipsTo: []\nnmae: Sugar Shack\n",
+      "results": {
+        "yammy": {
+          "ok": true,
+          "text": "read"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "While constructing Shop: Unknown field: \"nmae\"\nnmae: Sugar Shack"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "read"
+        }
+      }
+    },
+    {
+      "id": "missing",
+      "what": "A key left out (`code`)",
+      "doc": "name: Corner Bakery\nseats: 8\nopen: false\nshipsTo: []\n",
+      "results": {
+        "yammy": {
+          "ok": true,
+          "text": "code \"\""
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "While constructing Shop: Missing field: \"code\""
+        },
+        "openparser": {
+          "ok": true,
+          "text": "code \"\""
+        }
+      }
+    },
+    {
+      "id": "duplicate",
+      "what": "The same key twice",
+      "doc": "name: Corner Bakery\ncode: x\nseats: 8\nopen: false\nshipsTo: []\nname: Sugar Shack\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 6, column 1: Duplicate key 'name' (first at line 1).\n 6 | name: Sugar Shack\n   | ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "While constructing Shop: Duplicate field: \"name\"\nname: Sugar Shack"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "name \"Sugar Shack\""
+        }
+      }
+    },
+    {
+      "id": "anchor",
+      "what": "An anchor and an alias",
+      "doc": "name: &x Corner\ncode: *x\nseats: 8\nopen: false\nshipsTo: []\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 1, column 7, at name: Invalid start of a plain string: '&' (anchors, aliases, tags and directives are not supported).\n 1 | name: &x Corner\n   |       ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "Anchor on non-ref type\ncode: *x"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "name \"Corner\", code \"Corner\""
+        }
+      }
+    },
+    {
+      "id": "indent",
+      "what": "A list entry indented one space too far",
+      "doc": "name: Corner Bakery\ncode: x\nseats: 8\nopen: false\nshipsTo:\n  - IT\n   - NO\n",
+      "results": {
+        "yammy": {
+          "ok": true,
+          "text": "shipsTo @[\"IT - NO\"]"
+        },
+        "NimYAML": {
+          "ok": true,
+          "text": "shipsTo @[\"IT - NO\"]"
+        },
+        "openparser": {
+          "ok": true,
+          "text": "shipsTo @[\"IT\"]"
+        }
+      }
+    },
+    {
+      "id": "badint",
+      "what": "`eight` into an int",
+      "doc": "name: Corner Bakery\ncode: x\nseats: eight\nopen: false\nshipsTo: []\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 3, column 8, at seats: Invalid integer: eight\n 3 | seats: eight\n   |        ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "Cannot construct to int32: eight; error: invalid integer: eight\nopen: false"
+        },
+        "openparser": {
+          "ok": false,
+          "text": "invalid integer: eight"
+        }
+      }
+    },
+    {
+      "id": "frontmatter",
+      "what": "A Markdown file with front matter",
+      "doc": "---\nname: Corner Bakery\ncode: x\nseats: 8\nopen: false\nshipsTo: []\n---\n# Corner Bakery\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 7, column 1: A second document: use fromYamlDocs (or yamlDocs) to read several.\n 7 | ---\n   | ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "stream contains multiple documents"
+        },
+        "openparser": {
+          "ok": false,
+          "text": "---\n^\nError (1:1) Got `---`, expected mapping/object"
+        }
+      }
+    }
+  ],
+  "errors": [
+    {
+      "doc": "name: Corner Bakery\ncode: x\nseats: eight\nopen: false\nshipsTo: []\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 3, column 8, at seats: Invalid integer: eight\n 3 | seats: eight\n   |        ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "Cannot construct to int32: eight; error: invalid integer: eight\nopen: false"
+        },
+        "openparser": {
+          "ok": false,
+          "text": "invalid integer: eight"
+        }
+      }
+    },
+    {
+      "doc": "name: Corner Bakery\n  seats: [8, 12\n",
+      "results": {
+        "yammy": {
+          "ok": false,
+          "text": "line 1, column 7, at name: Expected a string, found a mapping. Quote it if ':' is part of the text.\n 1 | name: Corner Bakery\n   |       ^"
+        },
+        "NimYAML": {
+          "ok": false,
+          "text": "Compact notation not allowed after implicit key\n  seats: [8, 12"
+        },
+        "openparser": {
+          "ok": false,
+          "text": "invalid integer:"
+        }
+      }
+    }
+  ]
+}

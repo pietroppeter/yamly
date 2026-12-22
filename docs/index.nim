@@ -117,45 +117,24 @@ nbCards(@[
     "at a time, also of different kinds."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &
     "from a type."),
+  ("compared.html", "Compared", "Next to NimYAML and openparser: what each accepts, nine " &
+    "documents read by all three, and their errors."),
   ("performance.html", "Performance", "Next to NimYAML, openparser, std/json and Python's " &
     "YAML libraries, on the same data; nothing quadratic."),
   ("nimony.html", "On Nimony", "The same code on Nim 3's compiler: what differs, and how yammy " &
     "deals with it."),
   ("inside.html", "How it works", "All of yammy, every line, explained in the order of the files."),
   ("api.html", "API", "Every exported name, from the source."),
+  ("making.html", "How docs are made", "The nimib files and the build behind these pages, every " &
+    "file whole."),
 ])
 
 nbText: """
 ## Compared
 
-yammy is for config files and front matter that people write by hand. If you need all of YAML
-(anchors, tags, several documents), use NimYAML.
-"""
-
-proc compared(): Tabella =
-  type Row = tuple[what, yammy, nimyaml, openparser: string]
-  let rows: seq[Row] = @[
-    ("YAML", "a dialect", "all of 1.2", "1.2"),
-    ("anchors, tags", "an error", "yes", "yes"),
-    ("`yes` into a bool", "an error", "an error", "`true`"),
-    ("duplicate keys", "an error", "an error", "the last wins"),
-    ("unknown keys", "skipped, or an error (strict)", "an error", "skipped"),
-    ("front matter", "yes", "no", "yes"),
-    ("dependencies", "none", "none", "several"),
-    ("Nim", "≥ 1.6 (JS: ≥ 2), Nimony", "≥ 2.0", "≥ 2.2.10")]
-  tabella(rows):
-    optCssTheme()
-    optRowStriping()
-    colsLabel {"what": "", "yammy": "yammy", "nimyaml": "NimYAML", "openparser": "openparser/yaml"}
-    fmtMarkdown cols("what", "yammy", "nimyaml", "openparser")
-
-nbTable compared()
-
-nbText: """
-NimYAML is [flyx/NimYAML](https://github.com/flyx/NimYAML), openparser is
-[openpeeps/openparser](https://github.com/openpeeps/openparser). Every YAML library of the Nim
-ecosystem, with the same nine documents read by three of them, is in
-[this explainer](https://pietroppeter.github.io/claude-artifacts/yamly/) (December 2026).
+Next to NimYAML and openparser/yaml, the other two Nim libraries that read YAML into types: what
+each accepts, nine documents read by all three, and their errors for the same mistakes, on the
+[Compared](compared.html) page.
 
 ## Nimony
 

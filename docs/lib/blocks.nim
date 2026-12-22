@@ -145,7 +145,7 @@ newNbBlock(NbPageSource):
   file: string
   code: string
   toHtml:
-    &"""<details class="fold page-source"><summary>The source of this page: <code>{esc(blk.file)}</code></summary><pre><code class="hljs nim">{highlightNim(blk.code)}</code></pre></details>"""
+    &"""<details class="fold page-source"><summary>The source of this page: <code>{esc(blk.file)}</code></summary><pre><code class="hljs nim">{highlightNim(blk.code)}</code></pre><p>The rest of what builds this site: <a href="making.html">How docs are made</a>.</p></details>"""
 
 template nbPageSource* =
   ## The nimib source of this page, folded, at the end.

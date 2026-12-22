@@ -16,10 +16,12 @@ const
     ("frontmatter", "Front matter"),
     ("documents", "Several documents"),
     ("js", "In the browser"),
+    ("compared", "Compared"),
     ("performance", "Performance"),
     ("nimony", "On Nimony"),
     ("inside", "How it works"),
     ("api", "API"),
+    ("making", "How docs are made"),
   ]
 
 const candyFavicon* = """<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍬</text></svg>">"""
