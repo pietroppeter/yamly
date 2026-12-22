@@ -63,7 +63,7 @@ nbCode:
 
 nbText: """
 And back, with `toYaml`. Strings that another YAML parser could read as something else are quoted,
-so the file means the same thing everywhere:
+so the file means the same thing everywhere ([when and why](types.html#when-a-string-is-quoted)):
 """
 
 nbCode:

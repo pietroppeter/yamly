@@ -110,6 +110,37 @@ nbCode:
   echo g.toYaml
 
 nbText: """
+### When a string is quoted
+
+yammy itself would read every string back right without quotes: the field's type decides what a
+value is. The quotes are for the other programs that read the same file (PyYAML, GitHub Actions,
+Kubernetes, an editor's highlighter), which guess the type from the text, the guess behind the
+Norway problem. So `toYaml` asks one question of each string, whatever the type around it: could
+a YAML parser, 1.1 or 1.2, read this plain text as something else, or not read it at all?
+Then it is double quoted. That is the case when:
+
+- it would not be valid plain YAML: it is empty, starts with an indicator
+  (`- ? : , [ ] { } # & * ! | > ' " % @` and the backtick), starts or ends with a space, ends with
+  `:`, or has `: `, ` #` or a control character inside;
+- some parser would read another type: the booleans and nulls of 1.1 and 1.2 in any case
+  (`yes no on off y n true false null ~`), `.inf`, `.nan`, `<<`, `=`, and anything that starts
+  like a number (`1.10`, `1:20`, which 1.1 reads as 80, `010`, `0x3`).
+
+Strings with line breaks are written as literal blocks instead. Values that are not strings
+(numbers, bools, enums) are always plain.
+
+Why not quote every string? It would be simpler and could never miss, but the output would stop
+looking like YAML a person wrote: `name: "Pasticceria Cova"` on every line, noisy diffs against
+files written by hand. yammy wants files people read and edit. The check errs on the safe side
+instead: anything that starts with a digit is quoted, even `3 cannoli`, so the worst it does is
+an extra pair of quotes, never a value read wrong.
+"""
+
+nbCode:
+  echo @["NO", "IT", "yes", "1.10", "1:20", "3 cannoli", "~", "- dash", "Pasticceria Cova",
+         "tiramisù", "a: b", "sì"].toYaml
+
+nbText: """
 ## Hooks
 
 A hook is a proc you define next to your type; yammy calls it if it exists, on Nim and on
