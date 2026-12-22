@@ -92,6 +92,9 @@ aside.note ul{margin:.3rem 0;padding-left:1.1rem}
 details.fold{margin:.8rem 0;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:.3rem .8rem}
 details.fold summary{cursor:pointer;font:600 .98rem/1.5 var(--round)}
 figure.yamldoc{margin:1rem 0}
+figure.src{margin:1rem 0}
+figure.src figcaption{font:600 .8rem/1.4 var(--round);color:var(--muted);margin:0 0 .2rem .3rem}
+figure.src figcaption a{color:inherit}
 figure.yamldoc figcaption{font:600 .85rem/1.4 var(--round);color:var(--muted);margin:0 0 .2rem .3rem}
 figure.yamldoc pre{border-color:var(--mint-hi);background:#fbfffd}
 /* the playground: yammy compiled to JS */

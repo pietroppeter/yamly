@@ -34,19 +34,19 @@ proc typesTable(): Tabella =
     ("`Option[T]`", "`null`, `~` or empty for `none`", "yes"),
     ("`ref T`", "`null`, `~` or empty for `nil`", "yes"),
     ("`object`", "a mapping, keys matching fields up to style", "yes"),
-    ("object variant", "a mapping, the discriminator first", "not yet"),
+    ("object variant", "a mapping, the discriminator first", "yes"),
     ("`seq[T]`, `array[N, T]`", "a sequence", "yes"),
     ("`set[T]`", "a sequence", "yes"),
-    ("`HashSet`, `OrderedSet`", "a sequence", "not yet"),
-    ("`Table`, `OrderedTable`", "a mapping, keys of the key type", "not yet"),
-    ("tuple", "named: a mapping; unnamed: a sequence", "not yet"),
-    ("`distinct`", "as its base type", "not yet"),
-    ("`JsonNode`", "anything, scalars by the YAML 1.2 core schema", "not yet")]
+    ("`HashSet`, `OrderedSet`", "a sequence", "`HashSet` only"),
+    ("`Table`, `OrderedTable`", "a mapping, keys of the key type", "yes"),
+    ("tuple", "named: a mapping; unnamed: a sequence", "yes"),
+    ("`distinct`", "as its base type", "yes"),
+    ("`JsonNode`", "anything, scalars by the YAML 1.2 core schema", "its own `JsonTree`")]
   tabella(rows):
     optCssTheme()
     optRowStriping()
     colsLabel {"nim": "Nim type", "yaml": "YAML", "nimony": "Nimony"}
-    fmtMarkdown cols("nim", "yaml")
+    fmtMarkdown cols("nim", "yaml", "nimony")
 
 nbTable typesTable()
 
@@ -112,8 +112,8 @@ nbCode:
 nbText: """
 ## Hooks
 
-A hook is a proc you define next to your type; yammy calls it if it exists. On Nimony hooks are
-not supported yet.
+A hook is a proc you define next to your type; yammy calls it if it exists, on Nim and on
+Nimony.
 
 ### Defaults: `newHook`
 

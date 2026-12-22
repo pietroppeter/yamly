@@ -112,6 +112,9 @@ nbCards(@[
     "to change how."),
   ("js.html", "In the browser", "`validate` for web pages and editors, and a form generated " &
     "from a type."),
+  ("nimony.html", "On Nimony", "The same code on Nim 3's compiler: what differs, and how yammy " &
+    "deals with it."),
+  ("inside.html", "How it works", "All of yammy, every line, explained in the order of the files."),
   ("api.html", "API", "Every exported name, from the source."),
 ])
 
@@ -152,10 +155,10 @@ ecosystem, with the same nine documents read by three of them, is in
 yammy compiles with [Nimony](https://github.com/nim-lang/nimony), the compiler that becomes Nim 3,
 from the same code: `parse.nim` and `dump.nim` import one small compatibility module,
 `yammy/nimony.nim`, when `defined(nimony)`. CI runs the shared tests on a pinned Nimony.
-Scalars, strings, objects, `seq`, `array`, `set`, `Option`, `ref`, strict mode, front matter and
-errors as data work there; `JsonNode`, tables, tuples, variants, `distinct` and hooks are Nim only,
-for now. Nimony raises error codes, not exception objects: use `validate`, or the overloads that
-take `err`, to get the issue.
+Every type and hook works there too (only `OrderedSet` waits for Nimony's std), and untyped
+values are Nimony's own `JsonTree`. Nimony raises error codes, not exception objects: use
+`validate`, or the overloads that
+take `err`, to get the issue. How it works, step by step: [yammy on Nimony](nimony.html).
 """
 
 nbPlaygroundScript

@@ -85,8 +85,6 @@ nbCode:
     echo item
 
 nbText: """
-(Object variants are Nim only for now: on Nimony, read each document as a plain object.)
-
 ## Errors
 
 Lines and columns are those of the whole stream, and the never-raising overload works as for one
