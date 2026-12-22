@@ -30,6 +30,7 @@ Lenient by default, as jsony; strict mode suggests the closest field. Per call, 
 ### 6. No front matter is not an error · accepted (2026-12-21)
 Front matter is a first line `---` up to the next `---` or `...`, parsed in place (positions are the
 file's). Without it, `splitFrontMatter` gives the default value and the whole file as body.
+A comment on a `---` line does not count (`--- # about`, Pietro, 2026-12-22).
 *Why:* plain Markdown files need no special case; `splitFrontMatter` tells you if it was there.
 
 ### 7. Nimony from the same code · accepted (2026-12-21)

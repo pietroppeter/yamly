@@ -128,6 +128,9 @@ proc frontMatterStart(s: string): int =
   var i = b + 3
   while i < s.len and s[i] in {' ', '\t'}:
     inc i
+  if i > b + 3 and i < s.len and s[i] == '#': # a comment doesn't count
+    while i < s.len and s[i] notin {'\n', '\r'}:
+      inc i
   if i < s.len and s[i] == '\r':
     inc i
   if i < s.len and s[i] == '\n':

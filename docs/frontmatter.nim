@@ -113,7 +113,7 @@ nbCode:
 nbText: """
 ## The rules
 
-- The first line of the file is `---` (a UTF-8 byte order mark before it is skipped; trailing
+- The first line of the file is `---` (a UTF-8 byte order mark before it is skipped; a comment after it, `--- # about`, and trailing
   spaces are fine). Anything else first means no front matter.
 - It ends at the next line that is `---` or `...`. The body starts on the line after.
 - Between them, the [dialect](dialect.html) as usual: one document, typed.
