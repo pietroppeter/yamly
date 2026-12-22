@@ -42,20 +42,20 @@ One compatibility module (`yammy/nimony.nim`) under `when defined(nimony)`; Nim-
 committed HTML; the API page from `nim jsondoc`; docs dependencies pinned in `docs/deps.sh`.
 *Why:* examples that run can't go stale (tabelline's setup, smaller).
 
-### 9. Several documents, with their own calls · proposed (2026-12-22)
+### 9. Several documents, with their own calls · accepted (2026-12-22)
 `fromYamlDocs` and `yamlDocs` read a stream of documents separated by `---`, each into the same
 type (an object variant for different kinds); empty documents are skipped. `fromYaml` still refuses
 a second document, pointing to `fromYamlDocs`. Replaces the "multiple documents" part of 2.
 *Why:* streams (Kubernetes-style manifests, logs) are common; a stray `---` in a single-document file
 is still caught.
 
-### 10. Everything on Nimony too · proposed (2026-12-22)
+### 10. Everything on Nimony too · accepted (2026-12-22)
 Every type and hook works on Nimony, from the same code; only `OrderedSet` stays Nim-only (not in
 Nimony's std yet). Untyped values are `JsonNode` on Nim and Nimony's `JsonTree` there. Object
 variants use no macro on Nimony: it lets you assign the discriminator. Extends 7.
 *Why:* Pietro asked for "full featured Nimony"; gating features made two libraries to explain.
 
-### 11. The YAML test suite and real files guard the dialect · proposed (2026-12-22)
+### 11. The YAML test suite and real files guard the dialect · accepted (2026-12-22)
 CI runs the official YAML test suite and ~490 real files (GitHub workflows, Kubernetes,
 docker-compose, linguist's `languages.yml`), pinned. yammy may refuse valid YAML, but only for
 a rule of the dialect; it may never give a value other than the suite's JSON (or NimYAML's, for
