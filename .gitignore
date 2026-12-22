@@ -19,3 +19,5 @@ tests/corpus/real/
 bench/deps/
 bench/recipes.yaml
 bench/recipes.json
+!docs/review/assets/review.js
+!docs/review/VERSION
