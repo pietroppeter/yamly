@@ -1,6 +1,6 @@
 # The yammy dialect
 
-*sweet typed yaml dialect without hell*, version 0.1
+*sweet typed yaml dialect without [hell](https://ruudvanasseldonk.com/2023/01/11/the-yaml-document-from-hell)*, version 0.1
 
 yammy reads a small part of YAML, the part people write by hand in config files and front matter.
 It reads it **into a Nim type**. The type says what each value is, so `no` is a string when the
