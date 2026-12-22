@@ -13,7 +13,7 @@ get() { # dir repo commit
   git -C "$1" fetch -q --depth 1 "https://github.com/$2" "$3"
   git -C "$1" checkout -q FETCH_HEAD
 }
-get bench/deps/openparser openpeeps/openparser 404440ed9091ef3e9181e584200eb7103b4fd0a5
+get bench/deps/openparser openpeeps/openparser 3a577d9247622b62bcf05dc411f66d982470df82
 get bench/deps/nimsimd guzba/nimsimd dd27017fbfd1c6c00d37776a8f5d322bf6c5a83b
 nim r --hints:off bench/data.nim 2000
 nim c -d:release -d:danger --hints:off -p:src -p:tests/corpus/nimyaml -d:openparser \
