@@ -3,7 +3,7 @@
 ## A page is `docs/<slug>.nim`; `nim r -d:release docs/build.nim` builds them all into docs/_site/.
 import std/[os, json, strutils]
 import nimib
-import style, toc, highlight, review
+import style, toc, highlight, review, blocks
 
 const
   repo* = "https://github.com/pietroppeter/yammy"
@@ -69,5 +69,6 @@ proc finish*(f: string) =
 
 template finishPage* =
   ## the last line of every page
+  nbPageSource
   nbSave
   finish(nb.doc.filename)
