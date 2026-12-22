@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # libpcre3 (nimib's markdown) is gone from newer Ubuntu
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +33,7 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       # nimib's markdown needs libpcre; the docs' own dependencies are pinned in docs/deps.sh
-      - run: sudo apt-get install -y -q libpcre3
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libpcre3
       - uses: actions/cache@v4
         with:
           path: docs/deps
