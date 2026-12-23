@@ -7,7 +7,7 @@ import style, toc, highlight, review, blocks
 
 const
   repo* = "https://github.com/pietroppeter/yammy"
-  version* = "0.1.0"
+  version* = "0.1.1"
   pages* = [
     ("index", "Tour"),
     ("dialect", "The dialect"),
