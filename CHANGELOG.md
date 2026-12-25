@@ -9,7 +9,7 @@ Numbers like (#21) are the pull requests.
 - A changelog: this file, and a page of the docs that shows it.
 - Nimony: `OrderedSet` works there too, and untyped values build Nimony's `JsonTree` directly. yammy
   moves its Nimony pin to 57a2d7d3 and uses what Nimony's std added for it (`parseEnum`,
-  `parseFloat`, `nimIdentNormalize`, `isNamedTuple`, `OrderedSet`, the JSON builder) (#PRNUM).
+  `parseFloat`, `nimIdentNormalize`, `isNamedTuple`, `OrderedSet`, the JSON builder) (#24).
 
 ## 0.1.1 (2026-12-23)
 
