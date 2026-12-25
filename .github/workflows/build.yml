@@ -48,7 +48,7 @@ jobs:
     # pinned: Nimony changes fast. Bump NIMONY_COMMIT on purpose.
     runs-on: ubuntu-latest
     env:
-      NIMONY_COMMIT: ba5b376d4b4e2df13ecbc2f33d33621c9d448774
+      NIMONY_COMMIT: 57a2d7d38247e7988128859d4c50f41fa08df27f   # 2026-12-25
     steps:
     - uses: actions/checkout@v4
     - uses: jiro4989/setup-nim-action@v2

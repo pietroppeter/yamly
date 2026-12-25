@@ -318,7 +318,7 @@ Nimony it also prevents reading the bytes of one branch as another's type. The m
 discriminator and the branches' fields in the type (Nim only).
 """
 
-nbSourceUpTo("src/yammy/parse.nim", "proc isNamed")
+nbSourceUpTo("src/yammy/parse.nim", "proc parseHook*[T: tuple]")
 
 nbText: """
 ### Tuples

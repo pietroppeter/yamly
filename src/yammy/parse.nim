@@ -1,5 +1,5 @@
 when defined(nimony):
-  # Nimony: the compatibility layer, and every proc may raise (see nimony.nim)
+  # Nimony: the differences (see nimony.nim), and every proc may raise
   import std / [options, typetraits, assertions, unicode, tables, sets, json]
   import nimony
   {.feature: "v2".}   # Nim 2 compatibility: untyped generics and templates, and more
@@ -1122,15 +1122,16 @@ proc parseHook*[I, T](y: var YamlParseContext, v: var array[I, T])
 proc parseHook*[T](y: var YamlParseContext, v: var set[T])
 proc parseHook*[T: object](y: var YamlParseContext, v: var T)
 proc parseHook*[T](y: var YamlParseContext, v: var ref T)
-when defined(nimony): # (Nimony's HashSet wants `T: Keyable`)
+when defined(nimony): # (Nimony's HashSet and OrderedSet want `T: Keyable`)
   proc parseHook*[T: Keyable](y: var YamlParseContext, v: var HashSet[T])
+  proc parseHook*[T: Keyable](y: var YamlParseContext, v: var OrderedSet[T])
 else:
   proc parseHook*[T](y: var YamlParseContext, v: var HashSet[T])
+  proc parseHook*[T](y: var YamlParseContext, v: var OrderedSet[T])
 proc parseHook*[K, V](y: var YamlParseContext, v: var Table[K, V])
 proc parseHook*[K, V](y: var YamlParseContext, v: var OrderedTable[K, V])
 proc parseHook*[T: tuple](y: var YamlParseContext, v: var T)
 when not defined(nimony):
-  proc parseHook*[T](y: var YamlParseContext, v: var OrderedSet[T])
   proc parseHook*(y: var YamlParseContext, v: var JsonNode)
 
 proc skipValue*(y: var YamlParseContext) =
@@ -1194,15 +1195,17 @@ when defined(nimony):
   proc parseHook*[T: Keyable](y: var YamlParseContext, v: var HashSet[T]) =
     ## parses a hash set from a sequence
     y.parseSetImpl(v, T)
+
+  proc parseHook*[T: Keyable](y: var YamlParseContext, v: var OrderedSet[T]) =
+    ## parses an ordered set from a sequence (keeps the order of the entries)
+    y.parseSetImpl(v, T)
 else:
   proc parseHook*[T](y: var YamlParseContext, v: var HashSet[T]) =
     ## parses a hash set from a sequence
     y.parseSetImpl(v, T)
 
-when not defined(nimony):
-  # Nimony's std/sets has no OrderedSet yet
   proc parseHook*[T](y: var YamlParseContext, v: var OrderedSet[T]) =
-    ## parses an ordered set from a sequence
+    ## parses an ordered set from a sequence (keeps the order of the entries)
     y.parseSetImpl(v, T)
 
 proc parseKeyAs[K](y: var YamlParseContext, s: string, k: var K) =
@@ -1380,20 +1383,9 @@ proc parseFields[T](y: var YamlParseContext, v: var T, key: string,
     done.skipped.add (k, at)
     y.skipValue
 
-proc isNamed[T: tuple](v: T): bool =
-  ## a named tuple (`tuple[a: int]`), not `(int, string)`
-  when defined(nimony):
-    # no isNamedTuple in Nimony's typetraits yet: unnamed fields are called Field0, Field1...
-    result = true
-    for name, e in fieldPairs(v):
-      result = name != "Field0"
-      break
-  else:
-    T.isNamedTuple
-
 proc parseHook*[T: tuple](y: var YamlParseContext, v: var T) =
   ## parses a named tuple from a mapping and an unnamed tuple from a sequence
-  if v.isNamed:
+  when T.isNamedTuple:
     var done = FieldsDone()
     y.parseMapImpl(key):
       y.parseFields(v, key, done)
@@ -1525,40 +1517,26 @@ proc plainKind*(s: string, i: var BiggestInt, f: var float): PlainKind =
   plainString
 
 when defined(nimony):
-  # Nimony's std/json is a NIF tree built by its parser: yammy writes JSON text for it
-  proc addJsonString(o: var string, s: string) =
-    o.add '"'
-    escapeJsonUnquoted(s, o)
-    o.add '"'
-
-  proc addJson(y: var YamlParseContext, o: var string) =
-    ## the value at the current position as JSON text
+  # Nimony's std/json is a NIF tree: yammy builds it value by value
+  proc addJson(y: var YamlParseContext, t: var JsonTree) =
+    ## appends the value at the current position to `t`
     discard y.eatSpaceAndComments
     if y.atValueEnd:
-      o.add "null"
+      t.addNull
       return
     template jsonSeq =
-      o.add '['
-      var first = true
-      y.parseSeqImpl:
-        if not first: o.add ','
-        first = false
-        y.addJson(o)
-      o.add ']'
+      t.buildArray:
+        y.parseSeqImpl:
+          y.addJson(t)
     template jsonMap =
-      o.add '{'
-      var first = true
-      y.parseMapImpl(key):
-        if not first: o.add ','
-        first = false
-        o.addJsonString(key)
-        o.add ':'
-        y.addJson(o)
-      o.add '}'
+      t.buildObject:
+        y.parseMapImpl(key):
+          t.buildMember(key):
+            y.addJson(t)
     template jsonString =
       var s = ""
       y.parseHook(s)
-      o.addJsonString(s)
+      t.addValue(s)
     if y.ch == '[': jsonSeq
     elif y.ch == '{': jsonMap
     elif y.ch in {'|', '>'}: jsonString
@@ -1572,23 +1550,22 @@ when defined(nimony):
         f = 0.0
       y.parseHook(s)
       case plainKind(s, i, f)
-      of plainNull: o.add "null"
-      of plainTrue: o.add "true"
-      of plainFalse: o.add "false"
-      of plainInt: o.add $i
+      of plainNull: t.addNull
+      of plainTrue: t.addValue(true)
+      of plainFalse: t.addValue(false)
+      of plainInt: t.addValue(i)
       of plainFloat:
         if f != f or f == Inf or f == NegInf:
           y.errorTok("JSON has no " & s & ": use a float field.") # (and Nimony's JsonTree is JSON)
-        o.add $f
-      of plainString: o.addJsonString(s)
+        t.addValue(f)
+      of plainString: t.addValue(s)
 
   proc parseHook*(y: var YamlParseContext, v: var JsonTree) =
     ## parses any value into a JsonTree (Nimony's JSON).
     ## types of plain scalars are resolved according to yaml 1.2 core schema
     ## (so `no` or `1.10.2` are strings)
-    var o = ""
-    y.addJson(o)
-    v = parseJson(o)
+    v = createJsonTree()
+    y.addJson(v)
 else:
   proc resolvePlain*(s: string): JsonNode =
     ## resolves the type of a plain scalar according to yaml 1.2 core schema

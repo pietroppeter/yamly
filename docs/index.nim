@@ -139,10 +139,10 @@ each accepts, nine documents read by all three, and their errors for the same mi
 ## Nimony
 
 yammy compiles with [Nimony](https://github.com/nim-lang/nimony), the compiler that becomes Nim 3,
-from the same code: `parse.nim` and `dump.nim` import one small compatibility module,
-`yammy/nimony.nim`, when `defined(nimony)`. CI runs the shared tests on a pinned Nimony.
-Every type and hook works there too (only `OrderedSet` waits for Nimony's std), and untyped
-values are Nimony's own `JsonTree`. Nimony raises error codes, not exception objects: use
+from the same code: `parse.nim` and `dump.nim` import `yammy/nimony.nim`, when
+`defined(nimony)`, which now has no code of its own (Nimony's std filled the gaps it listed).
+CI runs the shared tests on a pinned Nimony. Every type and hook works there too, `OrderedSet`
+included, and untyped values are Nimony's own `JsonTree`. Nimony raises error codes, not exception objects: use
 `validate`, or the overloads that
 take `err`, to get the issue. How it works, step by step: [yammy on Nimony](nimony.html).
 """

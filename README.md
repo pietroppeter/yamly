@@ -110,15 +110,16 @@ Nine documents read by the three Nim libraries, and their errors for the same mi
 ## Nimony
 
 yammy also compiles with [Nimony](https://github.com/nim-lang/nimony) (the compiler that becomes
-Nim 3), from the same code: `parse.nim` and `dump.nim` import one compatibility module,
-`src/yammy/nimony.nim`, under `when defined(nimony)`. CI runs `tests/tboth.nim` on a pinned Nimony.
+Nim 3), from the same code: `parse.nim` and `dump.nim` import `src/yammy/nimony.nim` under
+`when defined(nimony)`. It has no code of its own any more: since Nimony
+[f7b8402b](https://github.com/nim-lang/nimony/commit/f7b8402b) its std has what yammy used to add.
+CI runs `tests/tboth.nim` on a pinned Nimony.
 
 - On Nimony: every type yammy reads on Nim (integers, floats, bool, enum, char, string, `Option`,
   `ref`, objects, object variants, `seq`, `array`, `set`, tuples, `distinct`, `Table`,
-  `OrderedTable`, `HashSet`) and the hooks, flow style, strict mode, front matter, several
+  `OrderedTable`, `HashSet`, `OrderedSet`) and the hooks, flow style, strict mode, front matter, several
   documents, errors as data, and `toYaml` for all of them.
-- Untyped values are Nimony's own `JsonTree` (Nim: `JsonNode`). Not yet: `OrderedSet`, which
-  Nimony's std/sets doesn't have.
+- Untyped values are Nimony's own `JsonTree` (Nim: `JsonNode`), built with its JSON builder.
 - Nimony raises error codes, not exception objects, so `fromYaml(s, T)` raises a bare `ValueError`
   there. Use `validate`, or the overloads with `err`, to get the issue.
 - How it works: [yammy on Nimony](https://pietroppeter.github.io/yammy/nimony.html).

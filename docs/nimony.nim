@@ -10,15 +10,16 @@ nbText: """
 
 nbLede: """
 [Nimony](https://github.com/nim-lang/nimony) is the new compiler that becomes Nim 3. yammy
-compiles with it from the same code as with Nim: one switch, one small compatibility module, and a
-few habits that make generic code work on both. This page shows each of them, with the code
+compiles with it from the same code as with Nim: one switch, one compatibility module (now
+empty: Nimony's standard library caught up), and a few habits that make generic code work on both. This page shows each of them, with the code
 taken from yammy's source when the page is built.
 """
 
 nbTldr: """
-- One codebase: `when defined(nimony)` in a few places, and `yammy/nimony.nim` for what Nimony's
-  standard library doesn't have yet.
-- Every type and hook works on both, object variants included. Only `OrderedSet` is Nim-only.
+- One codebase: `when defined(nimony)` in a few places, and `yammy/nimony.nim`, which listed
+  what Nimony's standard library didn't have. Nimony added all of it in December 2026, so the
+  module has no code left.
+- Every type and hook works on both, object variants and `OrderedSet` included.
 - Errors: on Nimony an exception is an error code, so the issue stays in the parse context;
   `validate` and the `err` overloads give the same `YamlIssue` on both compilers.
 - `tests/tboth.nim` runs on Nim, on Nim's JavaScript backend and on a pinned Nimony in CI, with
@@ -43,17 +44,18 @@ says so, next to the reason, and there are not many of them: the next sections a
 
 ## The compatibility module
 
-`yammy/nimony.nim` is imported only by Nimony. Its doc comment is the summary of this page; its
-code is three procs that Nim's `strutils` has and Nimony's doesn't have yet:
+`yammy/nimony.nim` is imported only by Nimony. Its doc comment is the summary of this page. Until
+yammy 0.1.1 its code was three procs that Nim's `strutils` had and Nimony's didn't:
+`nimIdentNormalize`, `parseEnum` and `parseFloat`. Nimony has them now, so the module is only its
+comment and an `export` of `std/strutils`:
 """
 
-nbSourceDecl("src/yammy/nimony.nim", "func nimIdentNormalize*")
-nbSourceDecl("src/yammy/nimony.nim", "proc parseEnum*")
-nbSourceDecl("src/yammy/nimony.nim", "proc parseFloat*")
+nbSourceDecl("src/yammy/nimony.nim", "import std/strutils")
 
 nbNote(nkIdea, """
 Pietro's view, from the start of this work: this layer belongs in Nimony itself, not in every
-library. The three procs are small on purpose, so they can go upstream and disappear from yammy.
+library. That is what happened: Araq gave the list of gaps below to his agent, and Nimony
+[f7b8402b](https://github.com/nim-lang/nimony/commit/f7b8402b) (2026-12-22) filled them.
 """)
 
 nbText: """
@@ -106,8 +108,9 @@ nbSourceDecl("src/yammy/parse.nim", "proc parseHook*[K, V](y: var YamlParseConte
 nbSourceDecl("src/yammy/parse.nim", "proc parseHook*[K, V](y: var YamlParseContext, v: var OrderedTable[K, V]) =")
 
 nbText: """
-**Constraints the std asks for.** Nimony's `HashSet[T]` only exists for a `T: Keyable` (a concept:
-hashable and comparable), so the overload says it too. Nim has no `Keyable`, hence the `when`:
+**Constraints the std asks for.** Nimony's `HashSet[T]` and `OrderedSet[T]` only exist for a
+`T: Keyable` (a concept: hashable and comparable), so the overloads say it too. Nim has no
+`Keyable`, hence the `when`:
 """
 
 nbSourceDecl("src/yammy/parse.nim", "when defined(nimony):", "y.parseSetImpl")
@@ -126,12 +129,13 @@ nbSourceDecl("src/yammy/parse.nim", "proc parseFields[T]")
 nbText: """
 ## Tuples
 
-A named tuple is a mapping in YAML and an unnamed one is a sequence. Nim's `typetraits` tells them
-apart with `isNamedTuple`; Nimony's doesn't have it yet. But Nimony's `fieldPairs` calls unnamed
-fields `Field0`, `Field1`..., so the first field's name says it:
+A named tuple is a mapping in YAML and an unnamed one is a sequence. `typetraits` tells them
+apart with `isNamedTuple`, on both compilers now (until yammy 0.1.1, Nimony's didn't have it, and
+yammy looked for a first field called `Field0`). It works in a `when` inside a generic, so each
+tuple compiles only its own branch:
 """
 
-nbSourceDecl("src/yammy/parse.nim", "proc isNamed[T: tuple]")
+nbSourceDecl("src/yammy/parse.nim", "proc parseHook*[T: tuple]")
 
 nbText: """
 ## Object variants, without macros
@@ -144,7 +148,9 @@ It turns out Nimony doesn't need it. It lets you assign the discriminator of an 
 like any other field, and then `fieldPairs` walks the fields of the new branch. So the plain field
 loop already works: the key `shape` sets the discriminator, and the keys after it find the fields
 of that branch. One catch: the bytes of the old branch stay where they are, so `parseFields` clears
-the new fields before anything can read an int as a string.
+the new fields before anything can read an int as a string. (Rechecked on Nimony 57a2d7d3,
+2026-12-25: setting `diameter`, then `shape = square`, then reading `label` still crashes, so the
+clearing stays.)
 """
 
 nbSourceDecl("src/yammy/parse.nim", "proc parseHook*[T: object](y: var YamlParseContext, v: var T) =")
@@ -178,10 +184,12 @@ nbText: """
 
 For values without a type (`JsonNode` on Nim), the two standard libraries are really different.
 Nim's `std/json` is a tree of `ref` nodes you build with `newJObject`, `add` and `[]=`. Nimony's is
-a single flat buffer of NIF tokens, a `JsonTree`, made by its parser and read through `JsonNode`
-cursors; there are no constructors for single nodes.
+a single flat buffer of NIF tokens, a `JsonTree`, read through `JsonNode` cursors; there are no
+constructors for single nodes. Instead it has a builder that appends values in order:
+`buildArray`, `buildObject`, `buildMember`, `addValue` and `addNull`.
 
-So on Nimony yammy reads the YAML value as JSON text and hands it to `parseJson`. The scalars are
+So on Nimony yammy appends each YAML value to the tree as it reads it (until yammy 0.1.1, with no
+builder yet, it wrote JSON text and handed it to `parseJson`). The scalars are
 resolved by the same `plainKind` on both compilers (YAML 1.2 core schema: `yes` stays a string,
 `1.10` is a float), so both give the same JSON:
 """
@@ -195,23 +203,32 @@ copied, so `toYaml` takes the cursor).
 
 ## What is missing in Nimony
 
-What yammy works around today, and what would make the workaround go away:
+Less than before. On 2026-12-22 this section listed six gaps, and Araq gave it to his agent: the
+same day, Nimony [f7b8402b](https://github.com/nim-lang/nimony/commit/f7b8402b) ("stdlib:
+parseEnum, parseFloat, nimIdentNormalize, isNamedTuple, OrderedSet, JSON builder") filled four
+of them. yammy moved its Nimony pin past it on 2026-12-25 and dropped each workaround:
 """
 
 proc gapsTable(): Tabella =
-  type Row = tuple[what, workaround, upstream: string]
+  type Row = tuple[what, before, now: string]
   let rows: seq[Row] = @[
-    ("exception objects", "the issue is kept in the context, then `raise ValueError`", "errors that carry data"),
-    ("`nimIdentNormalize`, `parseEnum`, `parseFloat`", "`yammy/nimony.nim`", "these procs in `std/strutils`"),
-    ("`isNamedTuple`", "unnamed fields are called `Field0`…", "`isNamedTuple` in `std/typetraits`"),
+    ("exception objects", "the issue is kept in the context, then `raise ValueError`",
+      "still missing (\"a language question\"): same workaround"),
+    ("`nimIdentNormalize`, `parseEnum`, `parseFloat`", "in `yammy/nimony.nim`",
+      "in `std/strutils`: yammy's copies deleted"),
+    ("`isNamedTuple`", "unnamed fields are called `Field0`…",
+      "in `std/typetraits`: `when T.isNamedTuple` on both"),
     ("macros that read types", "not needed: assign the discriminator", "nothing, for yammy"),
-    ("`JsonNode` constructors", "JSON text, then `parseJson`", "a builder API in `std/json`"),
-    ("`OrderedSet`", "none: Nim only", "`OrderedSet` in `std/sets`")]
+    ("`JsonNode` constructors", "JSON text, then `parseJson`",
+      "a builder in `std/json`: yammy builds the `JsonTree` directly"),
+    ("`OrderedSet`", "none: Nim only", "in `std/sets`: works on both"),
+    ("assigning a discriminator resets the branch", "yammy clears the new fields",
+      "still missing at 57a2d7d3: same workaround")]
   tabella(rows):
     optCssTheme()
     optRowStriping()
-    colsLabel {"what": "Missing", "workaround": "yammy today", "upstream": "Upstream fix"}
-    fmtMarkdown cols("what", "workaround", "upstream")
+    colsLabel {"what": "Missing", "before": "yammy until 0.1.1", "now": "now (Nimony 57a2d7d3)"}
+    fmtMarkdown cols("what", "before", "now")
 
 nbTable gapsTable()
 

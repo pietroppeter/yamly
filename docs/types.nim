@@ -37,7 +37,7 @@ proc typesTable(): Tabella =
     ("object variant", "a mapping, the discriminator first", "yes"),
     ("`seq[T]`, `array[N, T]`", "a sequence", "yes"),
     ("`set[T]`", "a sequence", "yes"),
-    ("`HashSet`, `OrderedSet`", "a sequence", "`HashSet` only"),
+    ("`HashSet`, `OrderedSet`", "a sequence", "yes"),
     ("`Table`, `OrderedTable`", "a mapping, keys of the key type", "yes"),
     ("tuple", "named: a mapping; unnamed: a sequence", "yes"),
     ("`distinct`", "as its base type", "yes"),
