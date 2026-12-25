@@ -22,6 +22,7 @@ const
     ("inside", "How it works"),
     ("api", "API"),
     ("making", "How docs are made"),
+    ("changelog", "Changelog"),
   ]
 
 const candyFavicon* = """<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍬</text></svg>">"""
@@ -39,7 +40,8 @@ func navToHtml(blk: JsonNode, nb: Nb): string =
 
 func footToHtml(blk: JsonNode, nb: Nb): string =
   "<footer class=\"site\">yammy " & version & " · <a href=\"" & repo & "\">GitHub</a> · " &
-    "<a href=\"" & repo & "/blob/master/DIALECT.md\">DIALECT.md</a> · made with " &
+    "<a href=\"" & repo & "/blob/master/DIALECT.md\">DIALECT.md</a> · " &
+    "<a href=\"changelog.html\">changelog</a> · made with " &
     "<a href=\"https://pietroppeter.github.io/nimib/\">nimib</a></footer>"
 
 template initPage*(slug, pageTitle: string) =

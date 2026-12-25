@@ -8,7 +8,7 @@ yammy parses a small, friendly dialect of YAML straight into Nim types, the way
 No dependencies, about 2,300 lines with comments, Nim ≥ 1.6 (C), Nim 2 (JavaScript), and it also compiles with
 [Nimony](#nimony).
 
-📚 Docs, with a live checker: **https://pietroppeter.github.io/yammy/**
+📚 Docs, with a live checker: **https://pietroppeter.github.io/yammy/** · What's new: [CHANGELOG.md](CHANGELOG.md)
 
 ```nim
 import yammy, std / options
@@ -132,5 +132,6 @@ nimony c -r -p:src tests/tboth.nim   # Nimony
 ```
 
 The docs are nimib pages in [`docs/`](docs/), built and deployed by CI.
+Every pull request adds a line to [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
 yammy was called yamly until December 2026 ([issue #1](https://github.com/pietroppeter/yammy/issues/1)).
