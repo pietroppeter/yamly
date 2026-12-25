@@ -11,7 +11,7 @@ Numbers like (#21) are the pull requests.
   moves its Nimony pin to 57a2d7d3 and uses what Nimony's std added for it (`parseEnum`,
   `parseFloat`, `nimIdentNormalize`, `isNamedTuple`, `OrderedSet`, the JSON builder) (#24).
 - Tests: a variant whose branch has a `seq`, the case that crashes on Nimony if yammy didn't clear a new
-  branch's fields (#PRNUM).
+  branch's fields (#25).
 
 ## 0.1.1 (2026-12-23)
 
