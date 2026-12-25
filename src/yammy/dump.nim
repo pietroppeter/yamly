@@ -1,5 +1,5 @@
 when defined(nimony):
-  # Nimony: the compatibility layer (see nimony.nim)
+  # Nimony: the differences (see nimony.nim)
   import std / [options, assertions, typetraits, tables, sets, json]
   import nimony
   {.feature: "v2".}   # Nim 2 compatibility: untyped generics and templates, and more
@@ -175,8 +175,9 @@ proc dumpHook*[T](y: var YamlDumpContext, a: openArray[T])
 proc dumpHook*[T](y: var YamlDumpContext, v: set[T])
 proc dumpHook*[T: object](y: var YamlDumpContext, v: T)
 proc dumpHook*[T](y: var YamlDumpContext, v: ref T)
-when defined(nimony): # (Nimony's HashSet wants `T: Keyable`)
+when defined(nimony): # (Nimony's HashSet and OrderedSet want `T: Keyable`)
   proc dumpHook*[T: Keyable](y: var YamlDumpContext, v: HashSet[T])
+  proc dumpHook*[T: Keyable](y: var YamlDumpContext, v: OrderedSet[T])
 else:
   proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T])
   proc dumpHook*[T](y: var YamlDumpContext, v: OrderedSet[T])
@@ -271,13 +272,16 @@ when defined(nimony):
   proc dumpHook*[T: Keyable](y: var YamlDumpContext, v: HashSet[T]) =
     y.dumpSeqImpl(v.len == 0, e, v):
       y.dumpHook(e)
+
+  proc dumpHook*[T: Keyable](y: var YamlDumpContext, v: OrderedSet[T]) =
+    y.dumpSeqImpl(v.len == 0, e, v):
+      y.dumpHook(e)
 else:
   proc dumpHook*[T](y: var YamlDumpContext, v: HashSet[T]) =
     y.dumpSeqImpl(v.len == 0, e, v):
       y.dumpHook(e)
 
   proc dumpHook*[T](y: var YamlDumpContext, v: OrderedSet[T]) =
-    # Nimony's std/sets has no OrderedSet yet
     y.dumpSeqImpl(v.len == 0, e, v):
       y.dumpHook(e)
 
@@ -311,20 +315,9 @@ proc dumpFields[T](y: var YamlDumpContext, v: T, first: var bool) =
       y.dumpEntry(keyString(k)):
         y.dumpHook(e)
 
-proc isNamed[T: tuple](v: T): bool =
-  ## a named tuple (`tuple[a: int]`), not `(int, string)`
-  when defined(nimony):
-    # no isNamedTuple in Nimony's typetraits yet: unnamed fields are called Field0, Field1...
-    result = true
-    for name, e in fieldPairs(v):
-      result = name != "Field0"
-      break
-  else:
-    T.isNamedTuple
-
 proc dumpHook*[T: tuple](y: var YamlDumpContext, v: T) =
   ## dumps a named tuple as a mapping and an unnamed tuple as a sequence
-  if v.isNamed:
+  when T.isNamedTuple:
     y.dumpMapImpl(v.fieldCount == 0):
       y.dumpFields(v, first)
   else:

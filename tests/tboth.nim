@@ -249,6 +249,10 @@ block:
   fails(Table[int, string], "x: uno", "Invalid key 'x'")
   let hs = parses(HashSet[string], "[panna, cacao, panna]")
   check("hash set", hs.len == 2 and "cacao" in hs)
+  let os = parses(OrderedSet[string], "[panna, cacao, panna, caffè]")
+  var order = ""
+  for e in os.items: order.add e & " "
+  check("ordered set: " & order, order == "panna cacao caffè ")
   let tu = parses((string, int), "[babà, 3]")
   check("tuple", tu[0] == "babà" and tu[1] == 3)
   fails((string, int), "[a, 1, 2]", "Too many entries for tuple")
@@ -275,6 +279,13 @@ block:
   else:
     check("json: " & $parses(JsonNode, src), $parses(JsonNode, src) == want)
     let back = parses(JsonNode, src).toYaml
+  const src2 = "pan di spagna:\n  - eggs: 4\n    sugar: 120.5\n  - {}\n  - []\n  -\n"
+  const want2 = """{"pan di spagna":[{"eggs":4,"sugar":120.5},{},[],null]}"""
+  when defined(nimony):
+    var j2 = parses(JsonTree, src2)
+    check("json nested: " & $j2, $j2 == want2)
+  else:
+    check("json nested: " & $parses(JsonNode, src2), $parses(JsonNode, src2) == want2)
   check("dump json: " & back, back == "name: tiramisù\nlayers: 3\nsweet: \"yes\"\nfresh: true\nversion: \"1.10.2\"\ntags:\n  - caffè\n  - cacao\nnote: null")
   check("dump variant", c.toYaml == "name: torta caprese\nshape: square\nside: 24")
   echo "types"
@@ -296,6 +307,7 @@ block:
   check("dump table", tb.toYaml == "tiramisu: 6\ncannoli: 12")
   check("dump int keys", parses(Table[int, string], "2: due").toYaml == "2: due")
   check("dump hash set", parses(HashSet[string], "[panna]").toYaml == "- panna")
+  check("dump ordered set", parses(OrderedSet[string], "[panna, cacao]").toYaml == "- panna\n- cacao")
   check("dump tuple", ("babà", 3).toYaml == "- babà\n- 3")
   check("dump named tuple", (name: "torta", slices: 8).toYaml == "name: torta\nslices: 8")
   check("dump distinct", Grams(500).toYaml == "500")
