@@ -321,6 +321,13 @@ type
     case shape: Shape
     of round: diameter: int
     of square: label: string
+  Tart = object
+    case shape: Shape
+    of round:
+      a: int
+      b: int
+    of square:
+      fruits: seq[string]
   Shop = object
     name: string
     city: Option[string]
@@ -331,6 +338,9 @@ block:
   fails(Pie, "label: hello\nshape: square", "Key 'label' comes before 'shape'")
   check("common field first", parses(Pie, "name: a\nshape: square\nlabel: b").label == "b")
   check("same branch", parses(Pie, "diameter: 5\nshape: round").diameter == 5)
+  # the new branch must not read the old one's bytes: on Nimony, two ints read as a seq would crash
+  fails(Tart, "a: 1818845556\nb: 99999\nshape: square", "Key 'a' comes before 'shape'")
+  check("seq branch", parses(Tart, "shape: square\nfruits: [fragole, lamponi]").fruits.len == 2)
   # a byte order mark is not part of the first key
   check("bom", parses(Shop, "\xEF\xBB\xBFname: a\ncity: b").name == "a")
   check("bom, column", validate("\xEF\xBB\xBFtemp: x", Shop).column == 7)
