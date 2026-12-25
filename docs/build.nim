@@ -2,7 +2,7 @@
 ## `sh docs/deps.sh`). Every page is a module (lib/site.nim lists them for the menu); importing them
 ## all makes one program, compiled once, and each page renders when its module is initialised.
 {.warning[UnusedImport]: off.}
-import index, dialect, errors, frontmatter, documents, types, js, compared, performance, nimony, inside, api, making
+import index, dialect, errors, frontmatter, documents, types, js, compared, performance, nimony, inside, api, making, changelog
 import std/strutils
 import lib/site
 
